@@ -98,6 +98,25 @@ daily = vwap(bars, volumes, sessions=[bar.time.date() for bar in bars])
 
 Calendar dates follow the input timezone. For overnight markets supply exchange-session keys instead.
 
+## Options strategy builder in v0.3.0
+
+Run `python -m examples.options` from the repository root for a long straddle and bull call spread using fictional prices.
+
+```python
+from quantforge import OptionLeg, OptionsStrategy
+
+spread = OptionsStrategy([
+    OptionLeg("call", "long", strike=100, premium=8),
+    OptionLeg("call", "short", strike=120, premium=3),
+])
+print(spread.profile([90, 105, 110, 130]))  # (spot at expiry, total P&L)
+print(spread.summary())  # min P&L -5, max P&L 15, break-even 105
+```
+
+Use `"call"` or `"put"`, `"long"` or `"short"`, a positive strike, a nonnegative premium per unit, and a positive integer `quantity` per leg (default 1). The optional strategy `multiplier` applies to all legs (default 1). Each break-even pair is an inclusive zero-P&L interval: `(105, 105)` is one point and `(100, None)` extends upward without limit. Infinite P&L bounds are reported as `inf` or `-inf`.
+
+All legs must be on one underlying and share one expiration. This is a static payoff model on nonnegative underlying prices. It includes entry premiums but not fees, margin, early assignment, liquidity, or execution. It does not place orders or predict profit.
+
 ## Write a strategy
 
 Return a desired position for each completed candle. Use 1 for long, 0 for flat and -1 for short. Save this example next to the README and run it with Python.
