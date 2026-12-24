@@ -40,6 +40,64 @@ python -m quantforge --help
 
 Groups start at row one and can cross session boundaries. Align and split sessions before grouping when needed. The higher-timeframe signal updates only after a full group closes. EMA uses the first close as its seed and waits for the slow window before trading.
 
+## Indicator strategies in v0.2.0
+
+Run all four examples from the repository root with Python 3.10 or newer.
+
+```sh
+python -m examples.strategies
+```
+
+[Strategy source](examples/strategies.py) · [Indicator tests](tests/test_advanced.py)
+
+| Function | Entry and exit rules |
+| --- | --- |
+| `trend_filter(bars)` | Follow SuperTrend while ADX is at least 25, otherwise stay flat. |
+| `breakout(bars)` | Trade a close beyond the previous Donchian channel with SAR confirmation. Exit on a SAR breach or reverse on an opposite breakout. |
+| `reversion(bars)` | Enter outside a Bollinger band with raw StochRSI at 20 or below, or 80 or above. Exit at the mean or reverse on an opposite setup. |
+| `momentum(bars, volumes)` | After 26 bars, trade when MACD histogram and price relative to daily VWAP agree. Otherwise stay flat. |
+
+The examples use synthetic prices and the fourth uses invented volume weights. They check the first 60 prefixes for signal changes and print summaries for all 360 bars. The report CLI still runs the EMA strategy. To run an example on another file, replace the path in this snippet.
+
+```python
+from quantforge import load, backtest
+from examples.strategies import breakout
+
+bars = load("examples/synthetic.csv")
+result = backtest(bars, breakout(bars), fee=0.5, slip=0.1)
+print(len(result["trades"]), result["net"])
+```
+
+### Indicator reference
+
+Import these functions directly from `quantforge`. Each output list aligns with the input. Check for `None` before using a value. Use a list of closing prices for `values` and a list of Bar objects for `bars`.
+
+| Call with defaults | Output and conventions |
+| --- | --- |
+| `supertrend(bars, 10, 3.0)` | Band and direction lists. Starts bearish at the first ATR, then returns +1 for bullish and −1 for bearish. |
+| `adx(bars, 14)` | Wilder-smoothed trend strength. First value at bar 28, counting from 1. Flat movement gives zero. |
+| `macd(values, 12, 26, 9)` | Line, signal and histogram. EMAs start at the first observation, so early values can differ from other platforms. |
+| `vwap(bars, volumes, sessions=None)` | Volume-weighted average of (high + low + close) / 3. Cumulative unless session keys change. Undefined until positive volume. |
+| `bollinger_bands(values, 20, 2.0)` | Upper, mean, lower. Uses population standard deviation. |
+| `stochastic_rsi(values, 14, 14)` | Raw unsmoothed 0–100 oscillator. A flat RSI range gives 50. |
+| `donchian_channel(bars, 20)` | Upper, midpoint, lower including the current candle. Compare the current close with the prior channel for breakouts. |
+| `parabolic_sar(bars, 0.02, 0.2)` | SAR starts on the second bar using the first two closes for direction. Clamps to the prior two bars and reverses on touch. |
+
+For VWAP, supply one nonnegative volume per bar in the same order. The OHLC loader ignores extra CSV columns. To read a CSV with a volume column, use the following alongside `load`.
+
+```python
+import csv
+from quantforge import load, vwap
+
+path = "your_data.csv"
+bars = load(path)
+with open(path, newline="", encoding="utf-8-sig") as source:
+    volumes = [float(row["volume"]) for row in csv.DictReader(source)]
+daily = vwap(bars, volumes, sessions=[bar.time.date() for bar in bars])
+```
+
+Calendar dates follow the input timezone. For overnight markets supply exchange-session keys instead.
+
 ## Write a strategy
 
 Return a desired position for each completed candle. Use 1 for long, 0 for flat and -1 for short. Save this example next to the README and run it with Python.

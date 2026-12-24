@@ -2,4 +2,9 @@
 from .engine import Bar, audit, backtest, contracts, load, resample, spread
 from .indicators import atr, ema, rsi, trend
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
+
+from .advanced import (
+    adx, bollinger_bands, donchian_channel, macd,
+    parabolic_sar, stochastic_rsi, supertrend, vwap,
+)
