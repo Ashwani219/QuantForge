@@ -2,7 +2,12 @@
 
 **Replay trading rules on historical candles and inspect each fill.** A small offline Python toolkit for testing strategy assumptions, with a standalone HTML report and CSV trade log.
 
-Python 3.10+ · Standard library only · MIT · v0.1.0
+[![Tests](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#run-the-demo)
+[![License MIT](https://img.shields.io/badge/License-MIT-168364)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Ashwani219/QuantForge?color=6554C0)](https://github.com/Ashwani219/QuantForge/releases/latest)
+
+Python standard library only.
 
 ## Run the demo
 
@@ -67,6 +72,8 @@ The audit recomputes every shorter prefix and reports the first length that disa
 - No live orders, margin checks, expiry handling, assignment, contract rolling or liquidity model. Position sizing estimates risk at the stop. Gaps can cause larger losses.
 
 ## Contribute
+
+Read the [contribution guide](CONTRIBUTING.md) or [open an issue](https://github.com/Ashwani219/QuantForge/issues/new/choose).
 
 Run `python -m unittest discover -s tests -v` from the repository root. For a fill discrepancy, include a small synthetic CSV, signal sequence and expected fills. Please keep private trading records, credentials and proprietary strategies out of issues and pull requests.
 
