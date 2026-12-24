@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuantForge · Backtest report</title>
+<style>
+*{box-sizing:border-box}body{background:#0b141a;color:#edf3f1;font:15px system-ui;margin:0 auto;max-width:1100px;padding:4vw}
+header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #30434a;padding-bottom:20px;font-size:22px;font-weight:700}
+small,p,th{color:#a2b6bf;font-weight:400;font-size:14px}
+h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1px;margin-bottom:6px}
+article,figure{background:#111f28;border:1px solid #253740;border-radius:14px;padding:18px}
+article{flex:1;min-width:135px}strong{display:block;font-size:23px;margin-top:8px}
+figure{margin:20px 0}canvas{width:100%;height:260px;display:block}select{background:#203640;border:0;border-radius:6px;padding:9px;color:white}
+table{width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}
+td,th{padding:12px 8px;border-bottom:1px solid #253740}td:first-child,th:first-child{text-align:left}
+b,.gain{color:#66dfbc}.loss{color:#ff9988}div{overflow:auto}
+</style>
+<header><span><b>Q</b>uantForge</span><small>Offline research / v0.1</small></header>
+<h1>Strategy performance</h1><p id="meta"></p><section id="stats"></section>
+<figure><nav><label for="mode">Portfolio history</label><select id="mode"><option>Equity</option><option>Drawdown %</option></select></nav>
+<canvas aria-label="Portfolio history"></canvas><small id="point"></small></figure>
+<nav><h2>Trade log</h2><select id="filter" aria-label="Trade direction"><option>All directions</option><option>Long</option><option>Short</option></select></nav>
+<div><table><thead><tr><th>Entry bar</th><th>Exit bar</th><th>Side</th><th>Entry</th><th>Exit</th><th>Exit rule</th><th>Net P&amp;L</th></tr></thead><tbody></tbody></table></div>
+<p>Simulated results · Bar timestamps match input data. Fees and slippage use the settings above.</p>
+<script>
+const d=__RESULT__, $=id=>document.getElementById(id), fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('meta').textContent='EMA '+d.fast+' / '+d.slow+' · '+d.factor+' bars per signal candle · '+d.dates.length+' bars · Fee '+d.fee+' per side per lot · Slippage '+d.slip+' points per side';
+$('stats').innerHTML=[['Net P&L',fmt(d.net)],['Return',fmt(100*d.net/d.capital)+'%'],['Max drawdown',fmt(d.drawdown)+'%'],['Trades',d.trades.length]].map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('');
+let peak=d.capital;
+const dd=d.equity.map(v=>{peak=Math.max(peak,v);return 100*(v/peak-1)}),canvas=document.querySelector('canvas'),c=canvas.getContext('2d');
+function draw(pos=1){
+ const values=$('mode').selectedIndex?dd:d.equity,w=canvas.clientWidth,s=devicePixelRatio;
+ canvas.width=w*s;canvas.height=260*s;c.scale(s,s);
+ let lo=Infinity,hi=-Infinity;for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const x=i=>i*(w-12)/Math.max(1,values.length-1)+6,y=v=>220-183*(v-lo)/(hi-lo||1);
+ c.strokeStyle='#2a414a';c.fillStyle='#a2b6bf';c.font='12px system-ui';
+ for(let j=0;j<=4;j++){c.fillRect(0,37+j*45.75,w,.3)}
+ c.fillText(fmt(hi),5,21);c.fillText(fmt(lo),5,245);
+ c.strokeStyle=$('mode').selectedIndex?'#ff9988':'#66dfbc';c.lineWidth=2;c.beginPath();
+ values.forEach((v,i)=>c.lineTo(x(i),y(v)));c.stroke();
+ const i=Math.round(Math.max(0,Math.min(1,pos))*(values.length-1));
+ c.fillStyle='white';c.beginPath();c.arc(x(i),y(values[i]),4,0,Math.PI*2);c.fill();
+ $('point').textContent=d.dates[i]+' · '+$('mode').value+' '+fmt(values[i]);
+}
+canvas.onpointermove=e=>draw((e.offsetX-6)/(canvas.clientWidth-12));window.onresize=()=>draw();$('mode').onchange=()=>draw();draw();
+function rows(){
+ const side=[0,1,-1][$('filter').selectedIndex];
+ document.querySelector('tbody').innerHTML=d.trades.filter(t=>!side||t.side===side).map(t=>'<tr>'+[d.dates[t.start],d.dates[t.end],t.side===1?'Long':'Short',fmt(t.entry),fmt(t.exit),t.reason].map(v=>'<td>'+v+'</td>').join('')+'<td class="'+(t.pnl<0?'loss':'gain')+'">'+fmt(t.pnl)+'</td></tr>').join('')||'<tr><td colspan="7">No matching trades</td></tr>';
+}
+$('filter').onchange=rows;rows();
+</script></html>
