@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="610" height="274" viewBox="0 0 610 274" role="img" aria-labelledby="title desc">
+<title id="title">Bull call spread at expiration</title>
+<desc id="desc">Synthetic prices and one unit. The spread loses 5 at or below 100, breaks even at 105, and earns 15 at or above 120.</desc>
+<rect x="0.5" y="0.5" width="609" height="273" rx="14" fill="#101a2b" stroke="#405069"/>
+<g font-family="system-ui, sans-serif">
+<text x="24" y="27" fill="#f3f7fe" font-size="18" font-weight="700">Bull call spread at expiration</text>
+<text x="24" y="46" fill="#b8c8dd" font-size="12">Synthetic prices · P&amp;L per unit · Premiums included</text>
+<g stroke="#344762">
+<path d="M64 60H544 M64 120H544 M64 180H544 M64 210H544 M64 60V210" fill="none"/>
+<path d="M64 150H544" stroke="#8197b3" stroke-dasharray="5 5"/>
+</g>
+<g fill="#bfcfe1" font-size="12" text-anchor="end">
+<text x="54" y="64">+15</text><text x="54" y="154">0</text><text x="54" y="184">−5</text>
+</g>
+<path d="M64 180H224L384 60H544" fill="none" stroke="#6de4ce" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="264" cy="150" r="5" fill="#101a2b" stroke="#ffcd78" stroke-width="3"/>
+<text x="278" y="171" fill="#ffcd78" font-size="12">105 break-even</text>
+<g fill="#bfcfe1" font-size="12" text-anchor="middle">
+<text x="64" y="230">80</text><text x="224" y="230">100</text><text x="384" y="230">120</text><text x="544" y="230">140</text>
+<text x="304" y="253" fill="#dce8f5">Underlying price at expiry</text>
+</g>
+</g>
+</svg>
