@@ -1,6 +1,6 @@
 # QuantForge
 
-**Replay trading rules on historical candles and inspect each fill.** A small offline Python toolkit for testing strategy assumptions, with a standalone HTML report and CSV trade log.
+**Backtest candle-based strategies and model options payoffs.** QuantForge is an offline Python toolkit with a standalone HTML report, CSV trade log, and multi-leg options payoff builder.
 
 [![Tests](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#run-the-demo)
@@ -8,6 +8,35 @@
 [![Latest release](https://img.shields.io/github/v/release/Ashwani219/QuantForge?color=6554C0)](https://github.com/Ashwani219/QuantForge/releases/latest)
 
 Python standard library only.
+
+## Quick demo: Bull call spread
+
+Download and extract the repository. From its root, run the options example with Python 3.10 or later (on Windows, `py` also works):
+
+```sh
+python -m examples.options
+```
+
+The example includes a long straddle and a bull call spread. The spread buys the 100 call for 8 and sells the 120 call for 3, for a net cost of 5 per unit.
+
+![Bull call spread expiry payoff: loss capped at 5, break-even at 105, profit capped at 15.](docs/images/bull-call-spread.svg)
+
+To build the same spread in Python:
+
+```python
+from quantforge import OptionLeg, OptionsStrategy
+
+spread = OptionsStrategy([
+    OptionLeg("call", "long", strike=100, premium=8),
+    OptionLeg("call", "short", strike=120, premium=3),
+])
+print(spread.profile([90, 105, 110, 130]))  # (spot at expiry, total P&L)
+print(spread.summary())  # min P&L -5, max P&L 15, break-even 105
+```
+
+Use `"call"` or `"put"`, `"long"` or `"short"`, a positive strike, a nonnegative premium per unit, and a positive integer `quantity` per leg (default 1). The optional strategy `multiplier` applies to all legs (default 1). Each break-even pair is an inclusive zero-P&L interval: `(105, 105)` is one point and `(100, None)` extends upward without limit. Infinite P&L bounds are reported as `inf` or `-inf`.
+
+All legs must be on one underlying and share one expiration. This is a static payoff model on nonnegative underlying prices. It includes entry premiums but not fees, margin, early assignment, liquidity, or execution. It does not place orders or predict profit.
 
 ## Run the demo
 
@@ -97,25 +126,6 @@ daily = vwap(bars, volumes, sessions=[bar.time.date() for bar in bars])
 ```
 
 Calendar dates follow the input timezone. For overnight markets supply exchange-session keys instead.
-
-## Options strategy builder in v0.3.0
-
-Run `python -m examples.options` from the repository root for a long straddle and bull call spread using fictional prices.
-
-```python
-from quantforge import OptionLeg, OptionsStrategy
-
-spread = OptionsStrategy([
-    OptionLeg("call", "long", strike=100, premium=8),
-    OptionLeg("call", "short", strike=120, premium=3),
-])
-print(spread.profile([90, 105, 110, 130]))  # (spot at expiry, total P&L)
-print(spread.summary())  # min P&L -5, max P&L 15, break-even 105
-```
-
-Use `"call"` or `"put"`, `"long"` or `"short"`, a positive strike, a nonnegative premium per unit, and a positive integer `quantity` per leg (default 1). The optional strategy `multiplier` applies to all legs (default 1). Each break-even pair is an inclusive zero-P&L interval: `(105, 105)` is one point and `(100, None)` extends upward without limit. Infinite P&L bounds are reported as `inf` or `-inf`.
-
-All legs must be on one underlying and share one expiration. This is a static payoff model on nonnegative underlying prices. It includes entry premiums but not fees, margin, early assignment, liquidity, or execution. It does not place orders or predict profit.
 
 ## Write a strategy
 
