@@ -16,13 +16,100 @@ function updateStrategy(busy) {
     : 'Fast EMA above slow: long. Below: short.';
 }
 preset.addEventListener('change', () => updateStrategy(false));
-let csv = '', result = null, end = 0;
+let csv = '', result = null, end = 0, instruments = {}, previewed = false;
+const market = byId('market');
+const instrument = byId('instrument');
+fetch('/api/india/instruments').then(r => r.json()).then(value => {
+  instruments = value;
+  if (market.value) updateMarket();
+}).catch(() => { /* Custom instruments still work. */ });
+function resetPreview() {
+  previewed = false;
+  byId('india-preview').hidden = true;
+  if (market.value) byId('run').disabled = true;
+}
+function updateMarket() {
+  byId('india-settings').hidden = !market.value;
+  instrument.replaceChildren();
+  for (const symbol of instruments[market.value] || []) instrument.add(new Option(symbol, symbol));
+  instrument.add(new Option('Custom instrument', ''));
+  byId('custom-label').hidden = Boolean(instrument.value);
+  byId('session-open').value = market.value === 'MCX' ? '09:00' : '09:15';
+  byId('session-close').value = market.value === 'MCX' ? '23:30' : '15:30';
+  resetPreview();
+  if (!market.value) byId('run').disabled = false;
+}
+market.addEventListener('change', updateMarket);
+instrument.addEventListener('change', () => { byId('custom-label').hidden = Boolean(instrument.value); });
+byId('india-settings').addEventListener('input', resetPreview);
+function indiaConfig() {
+  const val = id => byId(id).value;
+  const config = {
+    exchange: market.value, instrument: instrument.value || val('custom'),
+    timezone: val('csv-zone'), day_mode: val('day-mode'),
+    session: [val('session-open'), val('session-close')],
+    entry_start: val('entry-start'), entry_end: val('entry-end'), square_off: val('square-off'),
+    expiry: val('expiry')
+  };
+  if (val('candle-minutes')) config.minutes = Number(val('candle-minutes'));
+  try {
+    config.calendar = JSON.parse(val('calendar') || '{}');
+    config.contracts = JSON.parse(val('contracts') || '[]');
+  } catch {
+    throw new Error('Calendar and contract history must be valid JSON.');
+  }
+  const effective = val('contract-effective');
+  const lot_size = val('contract-lot');
+  const tick_size = val('contract-tick');
+  const multiplier = val('contract-multiplier');
+  if (effective || lot_size || tick_size || multiplier) {
+    if (!Array.isArray(config.contracts)) throw new Error('Contract history must be a JSON list.');
+    config.contracts.unshift({effective, lot_size:Number(lot_size), tick_size:Number(tick_size), multiplier:Number(multiplier)});
+  }
+  return config;
+}
+byId('preview').onclick = async () => {
+  if (!csv) return msg('Upload your CSV first.', true);
+  resetPreview();
+  lock(true);
+  try {
+    const response = await fetch('/api/india/preview', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({csv, india:indiaConfig()})
+    });
+    const p = await response.json();
+    if (!response.ok) throw new Error(p.error || 'Could not preview CSV.');
+    byId('preview-summary').textContent = p.exchange + ' · ' + p.instrument + ' · ' +
+      p.count + ' candles · ' + (p.timeframe_minutes ?? '?') + ' min · ' +
+      (p.missing ?? 'unknown') + ' missing · ' + p.first + ' to ' + p.last;
+    const warnings = byId('preview-warnings'), body = byId('preview-rows');
+    warnings.replaceChildren();
+    body.replaceChildren();
+    for (const warning of p.warnings) {
+      const li = document.createElement('li');
+      li.textContent = warning;
+      warnings.append(li);
+    }
+    for (const [label, rows] of [['First', p.first_rows], ['Last', p.last_rows]]) {
+      for (const r of rows) {
+        const tr = body.insertRow();
+        for (const v of [label,r.time,r.open,r.high,r.low,r.close,r.volume,r.open_interest,r.symbol,r.expiry])
+          tr.insertCell().textContent = v ?? '—';
+      }
+    }
+    previewed = true;
+    byId('india-preview').hidden = false;
+    msg('CSV preview ready. Review warnings before running.');
+  } catch (error) { msg(error.message, true); }
+  finally { lock(false); }
+};
 const number = v => format.format(v);
-const money = v => new Intl.NumberFormat(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}).format(v);
+const money = v => result?.currency === 'INR' ? new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR'}).format(v) : new Intl.NumberFormat(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}).format(v);
 const msg = (s, error = false) => { status.textContent = s; status.classList.toggle('negative', error); };
 const lock = busy => {
   for (const control of byId('settings').querySelectorAll('input,button,select')) control.disabled = busy;
   byId('settings').setAttribute('aria-busy', busy);
+  for (const control of byId('settings').querySelectorAll('textarea')) control.disabled = busy;
+  byId('run').disabled = busy || (Boolean(market.value) && !previewed);
   updateStrategy(busy);
 };
 async function loadSource(getText, label) {
@@ -31,11 +118,12 @@ async function loadSource(getText, label) {
     const nextCsv = await getText();
     if (!nextCsv.trim()) throw new Error('The file is empty.');
     csv = nextCsv;
+    resetPreview();
     result = null;
     end = 0;
     render();
     byId('source').textContent = label;
-    msg('Data loaded. Adjust the settings or run the backtest.');
+    msg(market.value ? 'Data loaded. Preview the CSV before running.' : 'Data loaded. Adjust the settings or run the backtest.');
   } catch (error) {
     msg(error.message || 'Could not load the CSV.', true);
   } finally { lock(false); }
@@ -53,6 +141,7 @@ byId('sample').addEventListener('click', () => loadSource(async () => {
 byId('settings').addEventListener('submit', async event => {
   event.preventDefault();
   if (!csv) return msg('Upload a CSV or load the sample first.', true);
+  if (market.value && !previewed) return msg('Preview the CSV before running.', true);
   const data = new FormData(event.currentTarget);
   const params = Object.fromEntries(fields.map(key => [key, data.get(key) === '' ? null : Number(data.get(key))]));
   params.confirm = data.get('confirm');
@@ -65,6 +154,7 @@ byId('settings').addEventListener('submit', async event => {
   lock(true);
   msg('Running backtest…');
   try {
+    if (market.value) params.india = indiaConfig();
     const response = await fetch('/api/backtest', {
       method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({csv, ...params})
     });

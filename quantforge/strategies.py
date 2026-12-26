@@ -11,14 +11,14 @@ def ema_crossover_adx(bars, fast=9, slow=21, factor=1, adx_period=14, adx_min=22
     return _crossover_details(bars, fast, slow, factor, adx_period, adx_min)[0]
 
 
-def _crossover_details(bars, fast, slow, factor, adx_period, adx_min):
+def _crossover_details(bars, fast, slow, factor, adx_period, adx_min, interval=None):
     if type(fast) is not int or type(slow) is not int or not 0 < fast < slow:
         raise ValueError("Require integer EMA periods with 0 < fast < slow")
     if type(adx_period) is not int or adx_period < 2:
         raise ValueError("ADX period must be an integer of at least 2")
     if type(adx_min) not in (int, float) or not 0 <= adx_min <= 100 or not isfinite(adx_min):
         raise ValueError("ADX threshold must be between 0 and 100")
-    groups, completed, gaps = _resample_with_indices(bars, factor)
+    groups, completed, gaps = _resample_with_indices(bars, factor, interval)
     closes = [bar.close for bar in groups]
     fast_values, slow_values = ema(closes, fast), ema(closes, slow)
     spread = [a - b for a, b in zip(fast_values, slow_values)]

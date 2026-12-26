@@ -2,7 +2,7 @@
 import csv
 from dataclasses import dataclass
 from datetime import datetime
-from math import isfinite, floor
+from math import isfinite, floor, ceil
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ def load(path):
     return bars
 
 
-def _resample_with_indices(bars, factor):
+def _resample_with_indices(bars, factor, interval=None):
     """Return completed groups, their source row indices, and the gap count."""
     if type(factor) is not int or factor < 1:
         raise ValueError("Invalid timeframe factor")
@@ -46,7 +46,7 @@ def _resample_with_indices(bars, factor):
     if len(bars) < 2:
         return [], [], 0
 
-    step = bars[1].time - bars[0].time
+    step = interval or (bars[1].time - bars[0].time)
     if step.total_seconds() <= 0:
         raise ValueError("Expected strictly increasing timestamps")
     result, completed = [], []
@@ -60,7 +60,7 @@ def _resample_with_indices(bars, factor):
                     "shorter than the first. Start the CSV with two consecutive "
                     "candles at the intended source timeframe."
                 )
-            if delta > step:
+            if delta > step or (interval is not None and bar.time.date() != bars[i-1].time.date()):
                 start = i
                 gaps += 1
         if i - start + 1 == factor:
@@ -113,7 +113,8 @@ def audit(bars, strategy):
 
 
 def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
-             slip=0, stop=None, target=None, *, reenter=True, trail=None, breakeven=None):
+             slip=0, stop=None, target=None, *, reenter=True, trail=None, breakeven=None,
+             entry_allowed=None, forced_exits=None, contract_terms=None):
     """Signals are desired states -1, 0, 1. Fee per contract per side.
 
     With reenter=False, a protective exit blocks that desired state until
@@ -133,10 +134,19 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
     trades, curve = [], []
     blocked = 0
     units = lots * multiplier
+    tick = None
+    forced_exits = forced_exits or {}
+
+    def execute(price, direction):
+        fill = price + direction * slip
+        if tick is None:
+            return fill
+        quotient = round(fill / tick, 10)
+        return (ceil(quotient) if direction > 0 else floor(quotient)) * tick
 
     def close(price, reason):
         nonlocal cash, side, blocked
-        fill = price - side * slip
+        fill = execute(price, -side)
         pnl = (fill - entry) * side * units - 2 * fee * lots
         cash += pnl + fee * lots
         trades.append(dict(start=start, end=i, side=side, entry=entry,
@@ -151,9 +161,13 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
             blocked = 0
         if side and wanted != side:
             close(bar.open, "signal")
-        if not side and wanted and wanted != blocked:
+        if (not side and wanted and wanted != blocked
+                and (entry_allowed is None or entry_allowed[i])):
             side, start = wanted, i
-            entry = bar.open + side * slip
+            if contract_terms is not None:
+                multiplier, tick = contract_terms[i]
+                units = lots * multiplier
+            entry = execute(bar.open, side)
             cash -= fee * lots
             protective = -stop if stop else float("-inf")
             if trail:
@@ -169,6 +183,8 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
                 close(entry + side * protective, "stop")
             elif target and best >= target:
                 close(entry + side * target, "target")
+            elif i in forced_exits:
+                close(bar.close, forced_exits[i])
             elif i == len(bars)-1:
                 close(bar.close, "end")
             # Only completed bars can tighten the following bar's stop.

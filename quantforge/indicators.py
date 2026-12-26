@@ -40,12 +40,12 @@ def atr(bars, period=14):
     return _wilder(ranges, period)
 
 
-def _trend_details(bars, fast, slow, factor):
+def _trend_details(bars, fast, slow, factor, interval=None):
     from .engine import _resample_with_indices
 
     if not 0 < fast < slow:
         raise ValueError("Require 0 < fast < slow")
-    groups, completed, gaps = _resample_with_indices(bars, factor)
+    groups, completed, gaps = _resample_with_indices(bars, factor, interval)
     prices = [bar.close for bar in groups]
     a, b = ema(prices, fast), ema(prices, slow)
     signals = [0] * len(bars)

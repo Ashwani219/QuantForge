@@ -37,3 +37,11 @@ label select{display:block;width:100%;margin:.3rem 0}
 }
 #heat span.warm{background:color-mix(in srgb,currentColor 24%,var(--card))}
 #heat span.hot{background:color-mix(in srgb,currentColor 38%,var(--card))}
+
+#india-settings { margin-top: 1rem; }
+#india-settings textarea {
+  width: 100%; box-sizing: border-box; font: inherit;
+  border: 1px solid currentColor; border-radius: .4rem; padding: .4rem;
+  color: inherit; background: transparent;
+}
+#india-preview #preview-summary { overflow-wrap: anywhere; }

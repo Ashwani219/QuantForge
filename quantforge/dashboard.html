@@ -5,7 +5,35 @@
 <main><h1>Backtest Lab</h1><p class="lead">Upload historical prices, set your rules, and see how they would have traded.</p>
 <div class="layout"><aside><form id="settings"><section><h2>1. Price data</h2>
 <label for="csv">Upload an OHLC CSV file</label><input id="csv" type="file" accept=".csv,text/csv">
-<button type="button" id="sample" class="secondary">Load synthetic sample</button><p id="source">No data loaded</p></section>
+<button type="button" id="sample" class="secondary">Load synthetic sample</button><p id="source">No data loaded</p>
+<label>Market data format <select id="market"><option value="">Standard OHLC</option><option>NSE</option><option>MCX</option></select></label>
+<div id="india-settings" hidden>
+<label>Instrument <select id="instrument"></select></label>
+<label id="custom-label" hidden>Custom instrument <input id="custom" maxlength="80"></label>
+<div class="fields">
+<label>CSV timezone <input id="csv-zone" value="IST" placeholder="IST, UTC or +02:00"></label>
+<label>Interval in minutes <input id="candle-minutes" type="number" min="1" max="720" placeholder="Auto"></label>
+<label>Mode <select id="day-mode"><option value="intraday">Intraday</option><option value="positional">Positional</option></select></label>
+<label>Expiry (optional) <input id="expiry" type="date"></label>
+<label>Session open (IST) <input id="session-open" type="time" value="09:15"></label>
+<label>Session close (IST) <input id="session-close" type="time" value="15:30"></label>
+<label>First entry (IST) <input id="entry-start" type="time"></label>
+<label>Entry cutoff (IST) <input id="entry-end" type="time"></label>
+<label>Intraday square-off (IST) <input id="square-off" type="time"></label>
+</div>
+<div class="fields">
+<label>Spec effective date <input id="contract-effective" type="date"></label>
+<label>Units per lot <input id="contract-lot" type="number" min="1" step="1"></label>
+<label>Tick size (points) <input id="contract-tick" type="number" min=".000001" step="any"></label>
+<label>INR per point per unit <input id="contract-multiplier" type="number" min=".000001" step="any"></label>
+</div>
+<details><summary>Calendar overrides and historical contract changes</summary>
+<p>Supply historical settings for your data. One lot in the strategy uses the active contract specification. The generic multiplier is ignored.</p>
+<label>Calendar JSON <textarea id="calendar" rows="3" spellcheck="false" placeholder='{"2026-01-26":null,"2026-02-01":["09:15","15:30"]}'></textarea></label>
+<label>Contract history JSON <textarea id="contracts" rows="4" spellcheck="false" placeholder='[{"effective":"2025-01-01","lot_size":1,"tick_size":0.05,"multiplier":1}]'></textarea></label>
+</details>
+<button type="button" id="preview" class="secondary">Preview CSV</button>
+</div></section>
 <section><h2>2. Strategy</h2>
 <label for="strategy">Preset</label>
 <select id="strategy" name="strategy" aria-describedby="strategy-help">
@@ -33,7 +61,9 @@
 <label>Target (points)<input name="target" type="number" min=".000001" step="any" placeholder="Off"></label></div>
 <button id="run" type="submit">Run backtest</button><p id="status" role="status" aria-live="polite">Load a CSV or the built-in sample to begin.</p></section></form><section><h2>Strategy settings</h2><button id="save" class="secondary">Save settings</button>
 <label>Load JSON<input type="file" accept=".json" id="restore"></label></section></aside>
-<div class="results"><div class="metrics" aria-label="Summary">
+<div class="results"><section id="india-preview" hidden><h2>CSV preview</h2><p id="preview-summary"></p><ul id="preview-warnings"></ul>
+<details><summary>First and last five rows</summary><div class="table-scroll"><table><thead><tr><th>Sample</th><th>IST bar open</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>Open interest</th><th>Symbol</th><th>Expiry</th></tr></thead><tbody id="preview-rows"></tbody></table></div></details></section>
+<div class="metrics" aria-label="Summary">
 <section><h2>Net P&amp;L</h2><strong id="net">—</strong></section><section><h2>Max drawdown</h2><strong id="drawdown">—</strong></section><section><h2>Closed trades</h2><strong id="count">—</strong></section></div>
 <section><div class="chart-top"><h2>Price &amp; executions</h2><label>Visible bars <select id="range" disabled><option>30</option><option selected>60</option><option>120</option><option>240</option></select></label></div>
 <label><input type="checkbox" id="overlay" checked> Fast and slow EMA</label><p id="probe"></p>
