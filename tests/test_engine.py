@@ -51,6 +51,28 @@ class Simulation(unittest.TestCase):
         self.assertEqual(len(resample(self.bars, 2)), 1)
         self.assertEqual(trend(self.bars + [bar(3, 125)], 1, 2, 2), [0, 0, 0, 1])
 
+    def test_groups_never_combine_sessions(self):
+        bars = [bar(i, i + 100) for i in (0, 1, 2, 1440, 1441, 1442, 1443, 1444)]
+        groups = resample(bars, 5)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0].open, bars[3].open)
+        self.assertEqual(groups[0].time, bars[-1].time)
+
+    def test_signal_waits_for_actual_group_close_after_gap(self):
+        bars = [bar(i, i + 100) for i in (0, 1, 2, 4, 5, 6, 7)]
+        strategy = lambda rows: trend(rows, 1, 2, 2)
+        self.assertEqual(strategy(bars), [0, 0, 0, 0, 1, 1, 1])
+        self.assertIsNone(audit(bars, strategy))
+
+    def test_rejects_irregular_leading_interval(self):
+        bars = [bar(i, i + 100) for i in (0, 120, 121, 122)]
+        with self.assertRaisesRegex(ValueError, "shorter than the first"):
+            resample(bars, 2)
+
+    def test_continuous_midnight_does_not_split_a_group(self):
+        bars = [bar(i, i + 100) for i in (1438, 1439, 1440, 1441, 1442)]
+        self.assertEqual(resample(bars, 5)[0].time, bars[-1].time)
+
     def test_spread(self):
         prices = spread([(1, self.bars), (-1, [bar(i, 90) for i in range(3)])])
         self.assertEqual(prices[1].open, 20)

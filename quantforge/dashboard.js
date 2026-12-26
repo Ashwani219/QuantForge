@@ -54,7 +54,7 @@ byId('settings').addEventListener('submit', async event => {
     result = payload;
     end = result.bars.length;
     render();
-    msg('Complete: ' + number(result.bars.length) + ' candles tested.');
+    msg(['Complete: ' + number(result.bars.length) + ' candles tested.', ...result.warnings].join(' '));
   } catch (error) {
     msg((error.message || 'Backtest failed.') + (result ? ' Showing the previous result.' : ''), true);
   } finally { lock(false); }

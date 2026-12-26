@@ -30,16 +30,44 @@ def load(path):
     return bars
 
 
-def resample(bars, factor):
-    """Group by row count from the first bar. Discard the unfinished group."""
+def _resample_with_indices(bars, factor):
+    """Return completed groups, their source row indices, and the gap count."""
     if type(factor) is not int or factor < 1:
         raise ValueError("Invalid timeframe factor")
-    result = []
-    for end in range(factor, len(bars)+1, factor):
-        group = bars[end-factor:end]
-        result.append(Bar(group[-1].time, group[0].open, max(b.high for b in group),
-                          min(b.low for b in group), group[-1].close))
-    return result
+    if factor == 1:
+        return list(bars), list(range(len(bars))), 0
+    if len(bars) < 2:
+        return [], [], 0
+
+    step = bars[1].time - bars[0].time
+    if step.total_seconds() <= 0:
+        raise ValueError("Expected strictly increasing timestamps")
+    result, completed = [], []
+    start = gaps = 0
+    for i, bar in enumerate(bars):
+        if i:
+            delta = bar.time - bars[i-1].time
+            if delta < step:
+                raise ValueError(
+                    "Cannot infer the candle interval: a later timestamp spacing is "
+                    "shorter than the first. Start the CSV with two consecutive "
+                    "candles at the intended source timeframe."
+                )
+            if delta > step:
+                start = i
+                gaps += 1
+        if i - start + 1 == factor:
+            group = bars[start:i+1]
+            result.append(Bar(bar.time, group[0].open, max(b.high for b in group),
+                              min(b.low for b in group), bar.close))
+            completed.append(i)
+            start = i + 1
+    return result, completed, gaps
+
+
+def resample(bars, factor):
+    """Group consecutive rows, restarting at each gap; drop incomplete groups."""
+    return _resample_with_indices(bars, factor)[0]
 
 
 def contracts(budget, stop, multiplier=1, fee=0, slip=0):

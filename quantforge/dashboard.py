@@ -8,7 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import backtest, load, trend
+from . import backtest, load
+from .indicators import _trend_details
 
 
 HOST = "127.0.0.1"
@@ -64,10 +65,11 @@ def run_backtest(payload):
         raise ValueError("Use complete OHLC rows and timestamps in one timezone") from None
     if len(bars) > MAX_BARS:
         raise ValueError(f"CSV can contain at most {MAX_BARS:,} candles")
-    signals = trend(bars, settings.pop("fast"), settings.pop("slow"), settings.pop("factor"))
+    signals, warnings = _trend_details(bars, settings.pop("fast"), settings.pop("slow"), settings.pop("factor"))
     return {
         **backtest(bars, signals, **settings),
         "capital": settings["capital"],
+        "warnings": warnings,
         "bars": [
             {"time": b.time.isoformat(), "open": b.open, "high": b.high,
              "low": b.low, "close": b.close}
