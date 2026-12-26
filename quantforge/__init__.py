@@ -2,7 +2,7 @@
 from .engine import Bar, audit, backtest, contracts, load, resample, spread
 from .indicators import atr, ema, rsi, trend
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 from .advanced import (
     adx, bollinger_bands, donchian_channel, macd,
