@@ -232,12 +232,17 @@ function analytics(){
     byId('numbers').append(card);
   }
   byId('heat').replaceChildren();
+  const monthlyTotals = {};
+  for(const [date,value] of Object.entries(result.daily)){
+    const key=date.slice(0,7);
+    monthlyTotals[key]=(monthlyTotals[key]||0)+value;
+  }
   for(const [month,r] of Object.entries(result.monthly)){
     const tile=document.createElement('span');
     tile.className=r>0?'positive':r<0?'negative':'';
     tile.textContent=month+'  '+(r===null?'—':money(r)+'%');
-    tile.title='Monthly P&L '+money(Object.entries(result.daily).filter(([k])=>k.startsWith(month))
-      .reduce((sum,[,v])=>sum+v,0));
+    tile.title='Monthly P&L '+money(monthlyTotals[month]);
+    if(r)tile.classList.add(Math.abs(r)>=5?'hot':Math.abs(r)>=1?'warm':'mild');
     byId('heat').append(tile);
   }
   drawCurve();

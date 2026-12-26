@@ -35,3 +35,5 @@ label select{display:block;width:100%;margin:.3rem 0}
   .layout{display:block}aside,button,.navigation,.lead,.note{display:none}
   svg{background:#162331}section{break-inside:avoid}.table-scroll{overflow:visible}table{font-size:8pt;white-space:normal}td,th{padding:3px}
 }
+#heat span.warm{background:color-mix(in srgb,currentColor 24%,var(--card))}
+#heat span.hot{background:color-mix(in srgb,currentColor 38%,var(--card))}
