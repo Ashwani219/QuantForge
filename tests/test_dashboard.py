@@ -66,6 +66,32 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(data["capital"], 100_000)
         self.assertEqual(len(data["equity"]), len(data["bars"]))
 
+    def test_warm_up_warning_distinguishes_no_trades_from_a_full_run(self):
+        status, data = self.post({"csv": SAMPLE.read_text(encoding="utf8"), "factor": 30})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["trades"], [])
+        self.assertIn("12 of 21 completed signal candles", data["warnings"][0])
+
+    def test_reports_gap_and_discards_incomplete_group(self):
+        csv = (
+            "time,open,high,low,close\n"
+            "2026-01-01T15:28:00,100,101,99,100\n"
+            "2026-01-01T15:29:00,101,102,100,101\n"
+            "2026-01-02T09:15:00,102,103,101,102\n"
+            "2026-01-02T09:16:00,103,104,102,103\n"
+            "2026-01-02T09:17:00,104,105,103,104\n"
+        )
+        status, data = self.post({"csv": csv, "fast": 1, "slow": 2, "factor": 3})
+        self.assertEqual(status, 200)
+        self.assertIn("Detected 1 candle gap", data["warnings"][0])
+        self.assertIn("1 of 2 completed signal candles", data["warnings"][1])
+
+    def test_warns_when_warm_up_finishes_on_last_candle(self):
+        status, data = self.post({"csv": SAMPLE.read_text(encoding="utf8"), "slow": 360})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["trades"], [])
+        self.assertIn("No next candle", data["warnings"][0])
+
     def test_bad_uploads_and_settings(self):
         good = "time,open,high,low,close\n2026-01-01T00:00:00,100,105,98,101\n"
         for data in ({}, [], {"csv": "timestamp,x\n2026-01-01,1"}, {"csv": good + good.splitlines()[1]},

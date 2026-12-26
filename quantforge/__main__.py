@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 from . import audit, backtest, load, trend
+from .indicators import _trend_details
 
 
 def main():
@@ -21,9 +22,15 @@ def main():
     def strategy(rows):
         return trend(rows, args.fast, args.slow, args.factor)
 
+    try:
+        signals, warnings = _trend_details(bars, args.fast, args.slow, args.factor)
+    except ValueError as error:
+        parser.error(str(error))
+    for warning in warnings:
+        print("Warning:", warning)
     if args.audit:
         print("First inconsistent prefix (None means stable):", audit(bars, strategy))
-    result = backtest(bars, strategy(bars), args.capital, args.lots, args.multiplier,
+    result = backtest(bars, signals, args.capital, args.lots, args.multiplier,
                       args.fee, args.slip, args.stop, args.target)
     dates = [b.time.isoformat() for b in bars]
     out = Path(args.out)

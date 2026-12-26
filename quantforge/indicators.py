@@ -40,15 +40,39 @@ def atr(bars, period=14):
     return _wilder(ranges, period)
 
 
-def trend(bars, fast=9, slow=21, factor=1):
-    """EMA state from completed higher-timeframe groups."""
-    from .engine import resample
+def _trend_details(bars, fast, slow, factor):
+    from .engine import _resample_with_indices
+
     if not 0 < fast < slow:
         raise ValueError("Require 0 < fast < slow")
-    prices = [b.close for b in resample(bars, factor)]
+    groups, completed, gaps = _resample_with_indices(bars, factor)
+    prices = [bar.close for bar in groups]
     a, b = ema(prices, fast), ema(prices, slow)
-    result = []
-    for i in range(1, len(bars) + 1):
-        n = i // factor
-        result.append(0 if n < slow else int(a[n-1] > b[n-1]) - int(a[n-1] < b[n-1]))
-    return result
+    signals = [0] * len(bars)
+    for n, end in enumerate(completed):
+        if n + 1 < slow:
+            continue
+        state = int(a[n] > b[n]) - int(a[n] < b[n])
+        next_end = completed[n+1] if n+1 < len(completed) else len(bars)
+        signals[end:next_end] = [state] * (next_end - end)
+
+    warnings = []
+    if gaps:
+        warnings.append(
+            f"Detected {gaps} candle gap(s). Groups restarted after each gap; "
+            "incomplete groups were skipped."
+        )
+    if len(groups) < slow:
+        warnings.append(
+            f"Not enough data for EMA warm-up: {len(groups)} of {slow} "
+            "completed signal candles. Add more data or lower the timeframe factor "
+            "or slow EMA period."
+        )
+    elif completed[slow-1] == len(bars)-1:
+        warnings.append("EMA warm-up finished on the last candle. No next candle to fill an order.")
+    return signals, warnings
+
+
+def trend(bars, fast=9, slow=21, factor=1):
+    """EMA state from completed groups; keep the prior state until the next close."""
+    return _trend_details(bars, fast, slow, factor)[0]
