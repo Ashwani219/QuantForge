@@ -17,6 +17,7 @@ from .performance import performance
 from .indicators import ema, rsi
 from .advanced import macd
 from .engine import _resample_with_indices
+from .india import INSTRUMENTS, prepare
 
 HOST = "127.0.0.1"
 PORT = 8766
@@ -33,9 +34,19 @@ DEFAULTS = dict(strategy="ema_trend", adx_period=14, adx_min=22, fast=9, slow=21
                 multiplier=1, fee=0, slip=0, stop=None, target=None, trail=None, breakeven=None, confirm="none")
 
 
+def india_preview(payload):
+    if not isinstance(payload, dict) or payload.keys() != {"csv", "india"}:
+        raise ValueError("Supply CSV text and Indian market settings")
+    try:
+        _, preview, _ = prepare(payload["csv"], payload["india"])
+    except csv.Error as error:
+        raise ValueError(f"Invalid CSV: {error}") from None
+    return preview
+
+
 def run_backtest(payload):
     """Validate upload/settings and return the same simulation as the CLI."""
-    if not isinstance(payload, dict) or payload.keys() - (DEFAULTS.keys() | {"csv"}):
+    if not isinstance(payload, dict) or payload.keys() - (DEFAULTS.keys() | {"csv", "india"}):
         raise ValueError("Expected an object with csv and supported backtest settings")
     csv_text = payload.get("csv")
     if not isinstance(csv_text, str) or not csv_text.strip():
@@ -66,31 +77,41 @@ def run_backtest(payload):
         if type(adx_min) not in (int, float) or not 0 <= adx_min <= 100:
             raise ValueError("ADX threshold must be between 0 and 100")
 
-    # Reuse the public loader unchanged. The temporary CSV is deleted before
-    # calculation; no uploads, results, or request bodies are retained.
-    try:
-        with TemporaryDirectory(prefix="quantforge-") as folder:
-            filename = Path(folder) / "bars.csv"
-            filename.write_text(csv_text, encoding="utf-8", newline="")
-            bars = load(filename)
-    except csv.Error as error:
-        raise ValueError(f"Invalid CSV: {error}") from None
-    except KeyError:
-        raise ValueError("CSV needs time, open, high, low and close columns") from None
-    except TypeError:
-        raise ValueError("Use complete OHLC rows and timestamps in one timezone") from None
+    preview, execution, interval = None, {}, None
+    if "india" in payload:
+        try:
+            bars, preview, execution = prepare(csv_text, payload["india"])
+        except csv.Error as error:
+            raise ValueError(f"Invalid CSV: {error}") from None
+        if execution.pop("blocked"):
+            raise ValueError("Cannot run this dataset. " + " ".join(preview["warnings"]))
+        interval = execution.pop("interval")
+    else:
+        # Reuse the public loader unchanged. The temporary CSV is deleted before
+        # calculation; no uploads, results, or request bodies are retained.
+        try:
+            with TemporaryDirectory(prefix="quantforge-") as folder:
+                filename = Path(folder) / "bars.csv"
+                filename.write_text(csv_text, encoding="utf-8", newline="")
+                bars = load(filename)
+        except csv.Error as error:
+            raise ValueError(f"Invalid CSV: {error}") from None
+        except KeyError:
+            raise ValueError("CSV needs time, open, high, low and close columns") from None
+        except TypeError:
+            raise ValueError("Use complete OHLC rows and timestamps in one timezone") from None
     if len(bars) > MAX_BARS:
         raise ValueError(f"CSV can contain at most {MAX_BARS:,} candles")
     fast, slow, factor = (settings.pop(key) for key in ("fast", "slow", "factor"))
     crossover = strategy == "ema_crossover_adx"
     if crossover:
-        signals, warnings = _crossover_details(bars, fast, slow, factor, adx_period, adx_min)
+        signals, warnings = _crossover_details(bars, fast, slow, factor, adx_period, adx_min, interval)
     else:
-        signals, warnings = _trend_details(bars, fast, slow, factor)
+        signals, warnings = _trend_details(bars, fast, slow, factor, interval)
     confirm = settings.pop("confirm")
     if confirm not in ("none", "rsi", "macd", "both"):
         raise ValueError("Unknown confirmation")
-    groups, indices, _ = _resample_with_indices(bars, factor)
+    groups, indices, _ = _resample_with_indices(bars, factor, interval)
     prices = [b.close for b in groups]
     momentum = rsi(prices)
     hist = macd(prices)[2]
@@ -115,12 +136,13 @@ def run_backtest(payload):
             previous = desired
             right = indices[i+1] if i+1 < len(indices) else len(bars)
             signals[left:right] = [active] * (right - left)
-    run = backtest(bars, signals, reenter=not crossover, **settings)
+    run = backtest(bars, signals, reenter=not crossover, **execution, **settings)
     return {
         **run, **performance(run, bars, settings["capital"]), "overlays": overlays,
         "strategy": strategy,
         "capital": settings["capital"],
-        "warnings": warnings,
+        "warnings": warnings + (preview["warnings"] if preview else []),
+        "currency": "INR" if preview else None,
         "bars": [
             {"time": b.time.isoformat(), "open": b.open, "high": b.high,
              "low": b.low, "close": b.close}
@@ -169,6 +191,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local_request():
             return
+        if self.path == "/api/india/instruments":
+            self._json(200, INSTRUMENTS)
+            return
         asset = FILES.get(self.path.split("?", 1)[0])
         if asset is None:
             self._json(404, {"error": "Not found"})
@@ -184,7 +209,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._local_request():
             return
-        if self.path != "/api/backtest":
+        if self.path not in ("/api/backtest", "/api/india/preview"):
             self._json(404, {"error": "Not found"})
             return
         try:
@@ -205,7 +230,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 payload = json.loads(raw.decode("utf-8"))
             except (UnicodeError, json.JSONDecodeError, RecursionError):
                 raise ValueError("Invalid JSON request") from None
-            result = run_backtest(payload)
+            result = (run_backtest(payload) if self.path == "/api/backtest"
+                      else india_preview(payload))
             self._json(200, result)
         except (ValueError, OverflowError, TimeoutError) as error:
             self._json(400, {"error": str(error) or "Invalid backtest request"})

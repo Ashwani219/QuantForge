@@ -13,6 +13,9 @@ Quantora uses only the Python standard library. The package name remains `quantf
 
 **New here?** [Run your first backtest in five minutes](docs/first-backtest.md) using the bundled sample and a no-code preset. [Share first-run feedback](https://github.com/Ashwani219/Quantora/issues/new?template=first_run.yml) whether it worked or not.
 
+
+For Indian market CSVs, see the [NSE/MCX dashboard quickstart](docs/indian-market-data.md) and its reproducible synthetic example.
+
 ## Quick demo: Bull call spread
 
 Download and extract the repository. From its root, run the options example with Python 3.10 or later (on Windows, `py` also works):
