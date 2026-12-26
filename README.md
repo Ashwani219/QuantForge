@@ -103,10 +103,10 @@ python -m quantforge.dashboard
 On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:8766**. If the port is occupied, add `--port 8767` and use the address printed in the terminal. Press **Ctrl+C** to stop. The dashboard runs locally with Python 3.10+ and the standard library. It doesn't upload market data to an external service or place orders.
 
 1. Load the synthetic sample or select a CSV with `time,open,high,low,close` columns. The preview accepts up to 20,000 candles within a 2 MiB request.
-2. Set the fast and slow EMA periods, timeframe factor, and position size. Commission per lot per side and slippage in price points default to zero; set them for a more realistic simulation. Stop and target are optional fixed distances in price points.
+2. Choose **EMA trend** or **EMA crossover + ADX**, then set the EMA periods, timeframe factor, and position size. Commission per lot per side and slippage in price points default to zero; set them for a more realistic simulation. Stop and target are optional fixed distances in price points.
 3. Run the backtest to see candles, simulated fills, net P&L, maximum drawdown and individual trades.
 
-The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long when the fast EMA is above the slow EMA, short when below it, and flat when the two are equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
+The default rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long when the fast EMA is above the slow EMA, short when below it, and flat when the two are equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
 
 ![Backtest Lab preview from before the rename showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
 
@@ -115,6 +115,8 @@ The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targ
 ```sh
 python -m quantforge examples/synthetic.csv --fast 9 --slow 21 --factor 1 --multiplier 10 --fee 0.5 --slip 0.1 --audit
 ```
+
+**No-code example: EMA 9/21 crossover + ADX > 22.** Select the **EMA crossover + ADX** preset, leave ADX period at 14, and use factor 1 if the CSV is already at your desired timeframe. On a closed signal candle, a fast EMA cross above/below the slow EMA enters long/short only when ADX is **strictly greater** than 22. An opposite cross closes the old side even without ADX confirmation; if confirmed it also reverses. A later ADX rise alone is not an entry. Orders fill at the next source open. A stop or target does not re-enter while the same position signal remains latched. The optional preset is available in the dashboard and as `quantforge.ema_crossover_adx`; the report CLI still defaults to EMA trend.
 
 This is the first dashboard slice, not the v0.4.0 release. Additional strategy rules, analytics and exports are tracked in [issue #4](https://github.com/Ashwani219/Quantora/issues/4).
 

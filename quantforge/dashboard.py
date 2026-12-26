@@ -1,4 +1,4 @@
-"""Serve a local, offline EMA backtest dashboard using Quantora's engine."""
+"""Serve a local, offline strategy backtest dashboard using Quantora's engine."""
 
 import argparse
 import csv
@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from . import backtest, load
 from .indicators import _trend_details
+from .strategies import _crossover_details
 
 
 HOST = "127.0.0.1"
@@ -23,7 +24,7 @@ FILES = {
     "/dashboard.css": (ROOT / "dashboard.css", "text/css; charset=utf-8"),
     "/api/sample": (ROOT.parent / "examples" / "synthetic.csv", "text/csv; charset=utf-8"),
 }
-DEFAULTS = dict(fast=9, slow=21, factor=1, capital=100000, lots=1,
+DEFAULTS = dict(strategy="ema_trend", adx_period=14, adx_min=22, fast=9, slow=21, factor=1, capital=100000, lots=1,
                 multiplier=1, fee=0, slip=0, stop=None, target=None)
 
 
@@ -50,6 +51,16 @@ def run_backtest(payload):
         if value < 0 or (value == 0 and key not in ("fee", "slip")):
             raise ValueError(f"{key} must be {'nonnegative' if key in ('fee', 'slip') else 'positive'}")
 
+    strategy = settings.pop("strategy")
+    adx_period, adx_min = settings.pop("adx_period"), settings.pop("adx_min")
+    if strategy not in ("ema_trend", "ema_crossover_adx"):
+        raise ValueError("Select a supported strategy")
+    if strategy == "ema_crossover_adx":
+        if type(adx_period) is not int or not 2 <= adx_period <= MAX_BARS:
+            raise ValueError(f"ADX period must be an integer from 2 to {MAX_BARS}")
+        if type(adx_min) not in (int, float) or not 0 <= adx_min <= 100:
+            raise ValueError("ADX threshold must be between 0 and 100")
+
     # Reuse the public loader unchanged. The temporary CSV is deleted before
     # calculation; no uploads, results, or request bodies are retained.
     try:
@@ -65,9 +76,15 @@ def run_backtest(payload):
         raise ValueError("Use complete OHLC rows and timestamps in one timezone") from None
     if len(bars) > MAX_BARS:
         raise ValueError(f"CSV can contain at most {MAX_BARS:,} candles")
-    signals, warnings = _trend_details(bars, settings.pop("fast"), settings.pop("slow"), settings.pop("factor"))
+    fast, slow, factor = (settings.pop(key) for key in ("fast", "slow", "factor"))
+    crossover = strategy == "ema_crossover_adx"
+    if crossover:
+        signals, warnings = _crossover_details(bars, fast, slow, factor, adx_period, adx_min)
+    else:
+        signals, warnings = _trend_details(bars, fast, slow, factor)
     return {
-        **backtest(bars, signals, **settings),
+        **backtest(bars, signals, reenter=not crossover, **settings),
+        "strategy": strategy,
         "capital": settings["capital"],
         "warnings": warnings,
         "bars": [
