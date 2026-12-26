@@ -14,8 +14,8 @@ connect to a broker, fetch live exchange calendars or roll futures automatically
    and INR per point per unit **2**. These are fictional test values, not NSE specifications.
 5. Click **Preview CSV**. It should show five one-minute bars and zero missing.
 6. Run **EMA trend** with EMA periods **2** and **3**, one lot, zero fees and slippage.
-   The expected trade is long from **102** to **105**, squared off at the **09:20**
-   close for a simulated **₹60** profit.
+   The expected trade is long from **103** to **105**, squared off at the **09:20**
+   close for a simulated **₹40** profit.
 
 The instrument dropdown includes NIFTY, BANKNIFTY, FINNIFTY and MIDCPNIFTY for
 NSE; GOLD, GOLDM, GOLDGUINEA, SILVER, SILVERM, NATURALGAS and CRUDEOIL for MCX.
