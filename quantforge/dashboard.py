@@ -13,6 +13,11 @@ from .indicators import _trend_details
 from .strategies import _crossover_details
 
 
+from .performance import performance
+from .indicators import ema, rsi
+from .advanced import macd
+from .engine import _resample_with_indices
+
 HOST = "127.0.0.1"
 PORT = 8766
 MAX_BODY = 2 * 1024 * 1024
@@ -25,7 +30,7 @@ FILES = {
     "/api/sample": (ROOT.parent / "examples" / "synthetic.csv", "text/csv; charset=utf-8"),
 }
 DEFAULTS = dict(strategy="ema_trend", adx_period=14, adx_min=22, fast=9, slow=21, factor=1, capital=100000, lots=1,
-                multiplier=1, fee=0, slip=0, stop=None, target=None)
+                multiplier=1, fee=0, slip=0, stop=None, target=None, trail=None, breakeven=None, confirm="none")
 
 
 def run_backtest(payload):
@@ -42,9 +47,9 @@ def run_backtest(payload):
             raise ValueError(f"{key} must be an integer from 1 to {MAX_BARS}")
     if settings["fast"] >= settings["slow"]:
         raise ValueError("The fast EMA period must be smaller than the slow period")
-    for key in ("capital", "multiplier", "fee", "slip", "stop", "target"):
+    for key in ("capital", "multiplier", "fee", "slip", "stop", "target", "trail", "breakeven"):
         value = settings[key]
-        if key in ("stop", "target") and value is None:
+        if key in ("stop", "target", "trail", "breakeven") and value is None:
             continue
         if type(value) not in (int, float) or not math.isfinite(value):
             raise ValueError(f"{key} must be a finite number")
@@ -82,8 +87,37 @@ def run_backtest(payload):
         signals, warnings = _crossover_details(bars, fast, slow, factor, adx_period, adx_min)
     else:
         signals, warnings = _trend_details(bars, fast, slow, factor)
+    confirm = settings.pop("confirm")
+    if confirm not in ("none", "rsi", "macd", "both"):
+        raise ValueError("Unknown confirmation")
+    groups, indices, _ = _resample_with_indices(bars, factor)
+    prices = [b.close for b in groups]
+    momentum = rsi(prices)
+    hist = macd(prices)[2]
+    overlays = []
+    for period in (fast, slow):
+        line = [None] * len(bars)
+        for i, value in enumerate(ema(prices, period)):
+            right = indices[i+1] if i+1 < len(indices) else len(bars)
+            line[indices[i]:right] = [value] * (right - indices[i])
+        overlays.append(line)
+    if confirm != "none":
+        previous = active = 0
+        for i, left in enumerate(indices):
+            desired = signals[left]
+            if not crossover or desired != previous:
+                passes = True
+                if confirm in ("rsi", "both"):
+                    passes = momentum[i] is not None and (momentum[i] - 50) * desired > 0
+                if confirm in ("macd", "both"):
+                    passes = passes and i >= 25 and hist[i] * desired > 0
+                active = desired if passes else 0
+            previous = desired
+            right = indices[i+1] if i+1 < len(indices) else len(bars)
+            signals[left:right] = [active] * (right - left)
+    run = backtest(bars, signals, reenter=not crossover, **settings)
     return {
-        **backtest(bars, signals, reenter=not crossover, **settings),
+        **run, **performance(run, bars, settings["capital"]), "overlays": overlays,
         "strategy": strategy,
         "capital": settings["capital"],
         "warnings": warnings,
