@@ -20,9 +20,16 @@ class Bar:
             raise ValueError("Invalid candle range")
 
 
+def _parse_time(value):
+    # Python 3.10 accepts +00:00 but not the equivalent trailing UTC Z.
+    if isinstance(value, str) and value.endswith("Z"):
+        value = value[:-1] + "+00:00"
+    return datetime.fromisoformat(value)
+
+
 def load(path):
     with open(path, encoding="utf-8-sig", newline="") as source:
-        bars = [Bar(datetime.fromisoformat(row["time"]),
+        bars = [Bar(_parse_time(row["time"]),
                     *(float(row[k]) for k in ("open", "high", "low", "close")))
                 for row in csv.DictReader(source)]
     if not bars or any(a.time >= b.time for a, b in zip(bars, bars[1:])):

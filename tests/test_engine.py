@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 from quantforge import Bar, audit, atr, backtest, contracts, ema, load, resample, rsi, spread, trend
@@ -46,6 +48,20 @@ class Simulation(unittest.TestCase):
             backtest(self.bars[::-1], [0]*3)
         with self.assertRaises(ValueError):
             backtest(self.bars, [1]*3, fee=-1)
+
+    def test_load_accepts_equivalent_utc_suffixes(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "bars.csv"
+            path.write_text(
+                "time,open,high,low,close\n"
+                "2026-01-01T00:00:00Z,100,101,99,100\n"
+                "2026-01-01T00:01:00+00:00,101,102,100,101\n",
+                encoding="utf-8",
+            )
+            rows = load(path)
+        self.assertEqual(rows[0].time, datetime(2026, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(rows[0].time.tzinfo, timezone.utc)
+        self.assertEqual(rows[1].time - rows[0].time, timedelta(minutes=1))
 
     def test_groups(self):
         self.assertEqual(len(resample(self.bars, 2)), 1)

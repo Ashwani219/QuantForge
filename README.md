@@ -106,7 +106,7 @@ On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:876
 2. Set the fast and slow EMA periods, timeframe factor, and position size. Commission per lot per side and slippage in price points default to zero; set them for a more realistic simulation. Stop and target are optional fixed distances in price points.
 3. Run the backtest to see candles, simulated fills, net P&L, maximum drawdown and individual trades.
 
-The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long above the slow EMA, short below it, and flat when equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
+The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long when the fast EMA is above the slow EMA, short when below it, and flat when the two are equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
 
 ![Backtest Lab preview from before the rename showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
 
@@ -120,7 +120,7 @@ This is the first dashboard slice, not the v0.4.0 release. Additional strategy r
 
 ## Use your own data
 
-Provide a CSV with ISO timestamps in strictly increasing order, one consistent timezone and complete, evenly spaced candles. Timestamps label bars. The loader checks order and price ranges but does not normalize time zones. For grouping, the first two rows must be consecutive because their timestamp difference sets the source candle interval.
+Provide a CSV with ISO timestamps in strictly increasing order, one consistent timezone and complete, evenly spaced candles. UTC timestamps may end in `Z` or `+00:00`. Timestamps label bars. The loader checks order and price ranges but does not normalize time zones. For grouping, the first two rows must be consecutive because their timestamp difference sets the source candle interval.
 
 ```csv
 time,open,high,low,close
