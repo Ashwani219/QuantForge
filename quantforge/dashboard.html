@@ -6,7 +6,18 @@
 <div class="layout"><aside><form id="settings"><section><h2>1. Price data</h2>
 <label for="csv">Upload an OHLC CSV file</label><input id="csv" type="file" accept=".csv,text/csv">
 <button type="button" id="sample" class="secondary">Load synthetic sample</button><p id="source">No data loaded</p></section>
-<section><h2>2. Strategy</h2><p>EMA trend · long above, short below</p><div class="fields">
+<section><h2>2. Strategy</h2>
+<label for="strategy">Preset</label>
+<select id="strategy" name="strategy" aria-describedby="strategy-help">
+<option value="ema_trend">EMA trend</option>
+<option value="ema_crossover_adx">EMA crossover + ADX</option>
+</select>
+<p id="strategy-help">Fast EMA above slow: long. Below: short.</p>
+<div class="fields" id="adx-settings" hidden>
+<label>ADX period<input name="adx_period" type="number" min="2" max="20000" step="1" value="14" required disabled></label>
+<label>ADX must exceed<input name="adx_min" type="number" min="0" max="100" step="any" value="22" required disabled></label>
+</div>
+<div class="fields">
 <label>Fast EMA<input name="fast" type="number" min="1" step="1" value="9" required></label>
 <label>Slow EMA<input name="slow" type="number" min="2" step="1" value="21" required></label>
 <label>Bars per signal candle<input name="factor" type="number" min="1" step="1" value="1" required></label>
@@ -25,5 +36,5 @@
 <div class="navigation"><button type="button" id="prior" class="secondary" disabled>← Earlier</button><span id="window">No candles yet</span><button type="button" id="next" class="secondary" disabled>Later →</button></div>
 <p class="legend"><span class="positive">▲ Long entry</span> <span class="negative">▼ Short entry</span> <span class="exit">◆ Exit</span></p></section>
 <section><h2>Trade log</h2><div class="table-scroll"><table><thead><tr><th>Side</th><th>Entry time</th><th>Exit time</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody id="trades"><tr><td colspan="7">Run a backtest to see closed trades.</td></tr></tbody></table></div></section>
-<p class="note">Signals are evaluated on completed signal candles; entries use the next available execution-bar open. Simulated historical results are not live performance or an investment recommendation. The local dashboard does not store your upload.</p>
+<p class="note">Signals use completed signal candles. Signal orders fill at the next available execution-bar open. Simulated historical results are not live performance or an investment recommendation. The local dashboard does not store your upload.</p>
 </div></div></main></body></html>

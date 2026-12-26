@@ -10,3 +10,5 @@ from .advanced import (
 )
 
 from .options import OptionLeg, OptionsStrategy, PayoffSummary
+
+from .strategies import ema_crossover_adx

@@ -113,8 +113,12 @@ def audit(bars, strategy):
 
 
 def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
-             slip=0, stop=None, target=None):
-    """Signals are desired states -1, 0, 1. Fee per contract per side."""
+             slip=0, stop=None, target=None, *, reenter=True):
+    """Signals are desired states -1, 0, 1. Fee per contract per side.
+
+    With reenter=False, a protective exit blocks that desired state until
+    the signal goes flat or changes direction.
+    """
     if not bars or len(signals) != len(bars) or any(s not in (-1, 0, 1) for s in signals):
         raise ValueError("Provide one -1/0/1 signal per bar")
     if any(a.time >= b.time for a, b in zip(bars, bars[1:])):
@@ -127,22 +131,27 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
     cash = peak = capital
     drawdown = side = entry = 0
     trades, curve = [], []
+    blocked = 0
     units = lots * multiplier
 
     def close(price, reason):
-        nonlocal cash, side
+        nonlocal cash, side, blocked
         fill = price - side * slip
         pnl = (fill - entry) * side * units - 2 * fee * lots
         cash += pnl + fee * lots
         trades.append(dict(start=start, end=i, side=side, entry=entry,
                            exit=fill, pnl=pnl, reason=reason))
+        if not reenter and reason in {"gap stop", "gap target", "stop", "target"}:
+            blocked = side
         side = 0
 
     for i, bar in enumerate(bars):
         wanted = signals[i-1] if i else 0
+        if wanted != blocked:
+            blocked = 0
         if side and wanted != side:
             close(bar.open, "signal")
-        if not side and wanted:
+        if not side and wanted and wanted != blocked:
             side, start = wanted, i
             entry = bar.open + side * slip
             cash -= fee * lots

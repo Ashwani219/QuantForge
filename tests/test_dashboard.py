@@ -92,6 +92,36 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(data["trades"], [])
         self.assertIn("No next candle", data["warnings"][0])
 
+    def test_crossover_adx_runs_with_default_preset_settings(self):
+        status, data = self.post({"csv": SAMPLE.read_text(encoding="utf8"),
+                                  "strategy": "ema_crossover_adx"})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["strategy"], "ema_crossover_adx")
+        self.assertEqual(len(data["trades"]), 7)
+        self.assertEqual((data["trades"][0]["start"], data["trades"][0]["side"]), (53, -1))
+        self.assertAlmostEqual(data["net"], 133.43)
+        self.assertEqual(data["warnings"], [])
+
+    def test_crossover_adx_reports_warmup_and_filters_out_all_trades_at_100(self):
+        csv = SAMPLE.read_text(encoding="utf8")
+        status, data = self.post({"csv": csv, "strategy": "ema_crossover_adx", "factor": 30})
+        self.assertEqual(status, 200)
+        self.assertIn("12 of 28 completed signal candles", data["warnings"][0])
+        status, data = self.post({"csv": csv, "strategy": "ema_crossover_adx", "adx_min": 100})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["trades"], [])
+        self.assertIn("No confirmed crossover", data["warnings"][0])
+
+    def test_crossover_adx_rejects_invalid_settings(self):
+        csv = SAMPLE.read_text(encoding="utf8")
+        for key, value in (("adx_period", True), ("adx_period", 1), ("adx_min", "22"),
+                           ("adx_min", -1), ("adx_min", 101), ("strategy", "unknown")):
+            with self.subTest(key=key, value=value):
+                payload = {"csv": csv, "strategy": "ema_crossover_adx", key: value}
+                status, data = self.post(payload)
+                self.assertEqual(status, 400)
+                self.assertIn("error", data)
+
     def test_bad_uploads_and_settings(self):
         good = "time,open,high,low,close\n2026-01-01T00:00:00,100,105,98,101\n"
         for data in ({}, [], {"csv": "timestamp,x\n2026-01-01,1"}, {"csv": good + good.splitlines()[1]},

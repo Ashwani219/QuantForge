@@ -7,3 +7,7 @@
   .layout { grid-template-columns:minmax(0,1fr) }
   .navigation { flex-wrap:wrap }
 }
+
+#strategy { width:100%; margin:.25rem 0 }
+#strategy-help { font-size:.8rem }
+.fields[hidden] { display:none }

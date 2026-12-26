@@ -1,0 +1,32 @@
+name: First-run feedback
+description: Tell us how the five-minute Quantora demo went, even if it worked.
+title: "[First run]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Try the [five-minute demo](https://github.com/Ashwani219/Quantora/blob/main/docs/first-backtest.md) with the synthetic sample. This is a public issue: please don't include credentials, proprietary strategies, private files, broker identifiers, or client data.
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How far did you get?
+      options:
+        - Matched the reference result
+        - Completed a run but got a different result
+        - Started the dashboard but couldn't run the sample
+        - Couldn't start the dashboard
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What happened, and what would make it easier?
+      description: Include the step, result or exact error if you have it. One sentence is fine.
+      placeholder: "The sample ran and I got 7 trades. It took me a minute to find the preset."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version (optional)
+      placeholder: "Windows 11, Python 3.12"

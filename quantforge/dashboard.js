@@ -4,13 +4,26 @@ const fields = ['fast','slow','factor','capital','lots','multiplier','fee','slip
 const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const chart = byId('chart');
 const status = byId('status');
+const preset = byId('strategy');
+const adxSettings = byId('adx-settings');
+const crossoverPreset = 'ema_crossover_adx';
+function updateStrategy(busy) {
+  const crossover = preset.value === crossoverPreset;
+  adxSettings.hidden = !crossover;
+  for (const control of adxSettings.querySelectorAll('input')) control.disabled = busy || !crossover;
+  byId('strategy-help').textContent = crossover
+    ? 'Enter on a crossover only if ADX exceeds the threshold. An opposite crossover exits or reverses.'
+    : 'Fast EMA above slow: long. Below: short.';
+}
+preset.addEventListener('change', () => updateStrategy(false));
 let csv = '', result = null, end = 0;
 const number = v => format.format(v);
 const money = v => new Intl.NumberFormat(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}).format(v);
 const msg = (s, error = false) => { status.textContent = s; status.classList.toggle('negative', error); };
 const lock = busy => {
-  for (const control of byId('settings').querySelectorAll('input,button')) control.disabled = busy;
+  for (const control of byId('settings').querySelectorAll('input,button,select')) control.disabled = busy;
   byId('settings').setAttribute('aria-busy', busy);
+  updateStrategy(busy);
 };
 async function loadSource(getText, label) {
   lock(true);
@@ -42,6 +55,11 @@ byId('settings').addEventListener('submit', async event => {
   if (!csv) return msg('Upload a CSV or load the sample first.', true);
   const data = new FormData(event.currentTarget);
   const params = Object.fromEntries(fields.map(key => [key, data.get(key) === '' ? null : Number(data.get(key))]));
+  params.strategy = data.get('strategy');
+  if (params.strategy === crossoverPreset) {
+    params.adx_period = Number(data.get('adx_period'));
+    params.adx_min = Number(data.get('adx_min'));
+  }
   if (params.fast >= params.slow) return msg('Fast EMA must be smaller than slow EMA.', true);
   lock(true);
   msg('Running backtest…');
@@ -54,7 +72,8 @@ byId('settings').addEventListener('submit', async event => {
     result = payload;
     end = result.bars.length;
     render();
-    msg(['Complete: ' + number(result.bars.length) + ' candles tested.', ...result.warnings].join(' '));
+    const label = result.strategy === crossoverPreset ? 'EMA crossover + ADX' : 'EMA trend';
+    msg([label + ': ' + number(result.bars.length) + ' candles tested.', ...result.warnings].join(' '));
   } catch (error) {
     msg((error.message || 'Backtest failed.') + (result ? ' Showing the previous result.' : ''), true);
   } finally { lock(false); }
