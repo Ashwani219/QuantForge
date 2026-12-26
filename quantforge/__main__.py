@@ -6,7 +6,7 @@ from . import audit, backtest, load, trend
 
 
 def main():
-    parser = argparse.ArgumentParser(description="QuantForge EMA research report")
+    parser = argparse.ArgumentParser(description="Quantora EMA research report")
     parser.add_argument("csv")
     for key, default in dict(fast=9, slow=21, factor=1, lots=1).items():
         parser.add_argument("--" + key, type=int, default=default)

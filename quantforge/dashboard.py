@@ -1,4 +1,4 @@
-"""Serve a local, offline EMA backtest dashboard using QuantForge's engine."""
+"""Serve a local, offline EMA backtest dashboard using Quantora's engine."""
 
 import argparse
 import csv
@@ -159,7 +159,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="QuantForge local EMA backtest dashboard")
+    parser = argparse.ArgumentParser(description="Quantora local EMA backtest dashboard")
     parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:

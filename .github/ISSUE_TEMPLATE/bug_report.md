@@ -14,6 +14,6 @@ Provide the command or short Python example and a few synthetic CSV rows. Remove
 
 ## Environment
 
-- QuantForge version or commit
+- Quantora version or commit
 - Python version and operating system
 - Browser, if reporting a dashboard problem

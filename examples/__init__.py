@@ -1,1 +1,1 @@
-"""Runnable QuantForge research examples."""
+"""Runnable Quantora research examples."""

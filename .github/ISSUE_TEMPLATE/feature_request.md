@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement to QuantForge
+about: Suggest an improvement to Quantora
 title: "[Feature] "
 ---
 

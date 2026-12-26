@@ -1,6 +1,6 @@
-# Contributing to QuantForge
+# Contributing to Quantora
 
-For a bug, use the [issue forms](https://github.com/Ashwani219/QuantForge/issues/new/choose) and include the smallest synthetic example that demonstrates it. Discuss changes to execution rules in an issue before starting a large patch.
+For a bug, use the [issue forms](https://github.com/Ashwani219/Quantora/issues/new/choose) and include the smallest synthetic example that demonstrates it. Discuss changes to execution rules in an issue before starting a large patch.
 
 ## Run locally
 

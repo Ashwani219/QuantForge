@@ -1,4 +1,4 @@
-"""QuantForge — offline research on fixed-interval candles."""
+"""Quantora — offline research on fixed-interval candles."""
 from .engine import Bar, audit, backtest, contracts, load, resample, spread
 from .indicators import atr, ema, rsi, trend
 

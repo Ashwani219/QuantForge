@@ -1,13 +1,15 @@
-# QuantForge
+# Quantora
 
-**Backtest candle-based strategies and model options payoffs.** QuantForge is an offline Python toolkit with a standalone HTML report, CSV trade log, and multi-leg options payoff builder.
+*Research. Simulate. Refine.*
 
-[![Tests](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Ashwani219/QuantForge/actions/workflows/tests.yml)
+**Backtest candle-based strategies and model options payoffs.** Quantora is an offline Python toolkit with a standalone HTML report, CSV trade log, and multi-leg options payoff builder.
+
+[![Tests](https://github.com/Ashwani219/Quantora/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Ashwani219/Quantora/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#run-the-demo)
 [![License MIT](https://img.shields.io/badge/License-MIT-168364)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/Ashwani219/QuantForge?color=6554C0)](https://github.com/Ashwani219/QuantForge/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Ashwani219/Quantora?color=6554C0)](https://github.com/Ashwani219/Quantora/releases/latest)
 
-Python standard library only.
+Quantora uses only the Python standard library. The package name remains `quantforge` so existing scripts and commands keep working.
 
 ## Quick demo: Bull call spread
 
@@ -106,7 +108,7 @@ On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:876
 
 The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long above the slow EMA, short below it, and flat when equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and does not identify exchange sessions.
 
-![QuantForge Backtest Lab showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
+![Backtest Lab preview from before the rename showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
 
 **Reproduce the sample:** use fast 9, slow 21, factor 1, one lot, multiplier 10, capital 100,000, fee 0.5 per lot per side, slippage 0.1, and leave stop and target blank. On the synthetic sample this produces **11 trades**, **1,982.40 net P&L** and **0.40% maximum drawdown**, matching the Python CLI below. These are invented data, not evidence of performance.
 
@@ -114,7 +116,7 @@ The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targ
 python -m quantforge examples/synthetic.csv --fast 9 --slow 21 --factor 1 --multiplier 10 --fee 0.5 --slip 0.1 --audit
 ```
 
-This is the first dashboard slice, not the v0.4.0 release. Additional strategy rules, analytics and exports are tracked in [issue #4](https://github.com/Ashwani219/QuantForge/issues/4).
+This is the first dashboard slice, not the v0.4.0 release. Additional strategy rules, analytics and exports are tracked in [issue #4](https://github.com/Ashwani219/Quantora/issues/4).
 
 ## Use your own data
 
@@ -226,7 +228,7 @@ The audit recomputes every shorter prefix and reports the first length that disa
 
 ## Contribute
 
-Read the [contribution guide](CONTRIBUTING.md) or [open an issue](https://github.com/Ashwani219/QuantForge/issues/new/choose).
+Read the [contribution guide](CONTRIBUTING.md) or [open an issue](https://github.com/Ashwani219/Quantora/issues/new/choose).
 
 Run `python -m unittest discover -s tests -v` from the repository root. For a fill discrepancy, include a small synthetic CSV, signal sequence and expected fills. Please keep private trading records, credentials and proprietary strategies out of issues and pull requests.
 
