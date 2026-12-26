@@ -24,3 +24,42 @@ jobs:
         with:
           name: dashboard-screens
           path: screens/*.png
+
+  release-040:
+    needs: browser
+    if: github.event_name == 'push' && github.repository == 'Ashwani219/Quantora' && startsWith(github.event.head_commit.message, 'Release Quantora v0.4.0 (#9)')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard-screens
+          path: screens
+      - name: Publish only the verified merge of PR 9
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/9" --jq '.merge_commit_sha')" = "$GITHUB_SHA"
+          for i in $(seq 1 40); do
+            verdict=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | select(.name=="Tests") | .conclusion')
+            if [ "$verdict" = success ]; then break; fi
+            sleep 5
+          done
+          test "$verdict" = success
+          cat > notes.md <<'EOF'
+          ## Interactive backtest dashboard
+          Run `python -m quantforge.dashboard` and open the printed local address. Load synthetic candles or your own OHLC CSV.
+
+          - Combine EMA trend or EMA crossover + ADX with RSI and MACD confirmation.
+          - Configure trailing stops and breakeven. Inspect candles, EMA overlays and trade markers in light or dark mode.
+          - Explore drawdown, equity, daily P&L, monthly returns, win/loss counts and performance ratios.
+          - Save settings as JSON, export all trades as CSV, open the XML workbook in Excel or print the dashboard to PDF.
+
+          [Timing, formulas and limitations](https://github.com/Ashwani219/Quantora/blob/v0.4.0/docs/dashboard.md). Offline simulations only. Screenshots use synthetic data.
+          EOF
+          gh release create v0.4.0 screens/desktop.png screens/mobile.png --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Quantora v0.4.0 — Interactive backtest dashboard" --notes-file notes.md

@@ -110,7 +110,7 @@ On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:876
 
 The default rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long when the fast EMA is above the slow EMA, short when below it, and flat when the two are equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
 
-![Backtest Lab preview from before the rename showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
+[Desktop dashboard](https://github.com/Ashwani219/Quantora/releases/download/v0.4.0/desktop.png) · [Mobile dashboard](https://github.com/Ashwani219/Quantora/releases/download/v0.4.0/mobile.png)
 
 **Reproduce the sample:** use fast 9, slow 21, factor 1, one lot, multiplier 10, capital 100,000, fee 0.5 per lot per side, slippage 0.1, and leave stop and target blank. On the synthetic sample this produces **11 trades**, **1,982.40 net P&L** and **0.40% maximum drawdown**, matching the Python CLI below. These are invented data, not evidence of performance.
 
