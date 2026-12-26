@@ -11,3 +11,29 @@
 #strategy { width:100%; margin:.25rem 0 }
 #strategy-help { font-size:.8rem }
 .fields[hidden] { display:none }
+:root.light{color-scheme:light;--bg:#f1f5fa;--card:white;--text:#172b42;--mute:#455e73;--border:#ccd9e4;--teal:#087965;--red:#b12544;--exit:#975508}
+.light :is(svg,input,select,.secondary){background:#f6fafc}
+.light button:not(.secondary),.light .brand span{color:white}
+.light svg text{fill:var(--mute)}
+.light svg line{stroke:#b3c5d2}
+.light svg rect[fill="#57e5ca"]{fill:var(--teal)}
+.chart-top,.actions,#heat{display:flex;gap:.6rem;flex-wrap:wrap}
+.actions{margin-top:1rem}
+#numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.75rem;margin:1rem 0}
+#numbers div,#heat span{background:var(--bg);border-radius:9px;padding:.7rem;font-size:.82rem}
+#numbers strong{display:block;font-size:1.1rem}
+#heat .positive{background:#18be9420}#heat .negative{background:#fb557720}
+#curve{display:block;width:100%;height:195px}
+#probe,#reading,#runInfo{font:12px/1.5 monospace;min-height:20px;overflow-wrap:anywhere}
+#overlay{width:auto}
+#chart,#curve{cursor:crosshair}
+tbody tr:hover,tbody tr:focus{background:var(--bg);cursor:pointer}
+select{max-width:100%}
+label select{display:block;width:100%;margin:.3rem 0}
+@media print{
+  :root, :root.light{--bg:white;--card:white;--text:black;--mute:#333;--border:#ddd;color-scheme:light}
+  .layout{display:block}aside,button,.navigation,.lead,.note{display:none}
+  svg{background:#162331}section{break-inside:avoid}.table-scroll{overflow:visible}table{font-size:8pt;white-space:normal}td,th{padding:3px}
+}
+#heat span.warm{background:color-mix(in srgb,currentColor 24%,var(--card))}
+#heat span.hot{background:color-mix(in srgb,currentColor 38%,var(--card))}

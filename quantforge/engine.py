@@ -113,7 +113,7 @@ def audit(bars, strategy):
 
 
 def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
-             slip=0, stop=None, target=None, *, reenter=True):
+             slip=0, stop=None, target=None, *, reenter=True, trail=None, breakeven=None):
     """Signals are desired states -1, 0, 1. Fee per contract per side.
 
     With reenter=False, a protective exit blocks that desired state until
@@ -126,7 +126,7 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
     if type(lots) is not int or lots < 1 or min(fee, slip) < 0 or any(
             not isfinite(x) for x in (capital, multiplier, fee, slip)) or any(
             x is not None and (not isfinite(x) or x <= 0)
-            for x in (capital, multiplier, stop, target)):
+            for x in (capital, multiplier, stop, target, trail, breakeven)):
         raise ValueError("Invalid execution parameters")
     cash = peak = capital
     drawdown = side = entry = 0
@@ -155,19 +155,27 @@ def backtest(bars, signals, capital=100000, lots=1, multiplier=1, fee=0,
             side, start = wanted, i
             entry = bar.open + side * slip
             cash -= fee * lots
+            protective = -stop if stop else float("-inf")
+            if trail:
+                protective = max(protective, -trail)
         if side:
             gap = side * (bar.open - entry)
             worst, best = sorted(side * (x - entry) for x in (bar.low, bar.high))
-            if stop and gap <= -stop:
+            if gap <= protective:
                 close(bar.open, "gap stop")
             elif target and gap >= target:
                 close(bar.open, "gap target")
-            elif stop and worst <= -stop:
-                close(entry - side * stop, "stop")
+            elif worst <= protective:
+                close(entry + side * protective, "stop")
             elif target and best >= target:
                 close(entry + side * target, "target")
             elif i == len(bars)-1:
                 close(bar.close, "end")
+            # Only completed bars can tighten the following bar's stop.
+            if trail:
+                protective = max(protective, best - trail)
+            if breakeven and best >= breakeven:
+                protective = max(protective, 0)
         equity = cash + (bar.close - entry) * side * units
         peak = max(peak, equity)
         drawdown = max(drawdown, 100 * (peak - equity) / peak)

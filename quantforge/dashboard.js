@@ -1,6 +1,6 @@
 'use strict';
 const byId = id => document.getElementById(id);
-const fields = ['fast','slow','factor','capital','lots','multiplier','fee','slip','stop','target'];
+const fields = ['fast','slow','factor','capital','lots','multiplier','fee','slip','stop','target','trail','breakeven'];
 const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const chart = byId('chart');
 const status = byId('status');
@@ -55,6 +55,7 @@ byId('settings').addEventListener('submit', async event => {
   if (!csv) return msg('Upload a CSV or load the sample first.', true);
   const data = new FormData(event.currentTarget);
   const params = Object.fromEntries(fields.map(key => [key, data.get(key) === '' ? null : Number(data.get(key))]));
+  params.confirm = data.get('confirm');
   params.strategy = data.get('strategy');
   if (params.strategy === crossoverPreset) {
     params.adx_period = Number(data.get('adx_period'));
@@ -70,6 +71,7 @@ byId('settings').addEventListener('submit', async event => {
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload) throw new Error(payload?.error || 'Backtest failed. Check the CSV and try again.');
     result = payload;
+    result.settings = params;
     end = result.bars.length;
     render();
     const label = result.strategy === crossoverPreset ? 'EMA crossover + ADX' : 'EMA trend';
@@ -90,6 +92,8 @@ function svg(tag, attrs, label, title) {
   chart.append(el);
 }
 function renderChart() {
+  chart.onpointermove=null;
+  byId('probe').textContent='';
   chart.replaceChildren();
   const bars = result?.bars || [];
   const limit = Number(byId('range').value);
@@ -114,6 +118,9 @@ function renderChart() {
   }
   chart.setAttribute('aria-label', 'Candles ' + (from + 1) + ' to ' + end + ' with ' + markers.length + ' trade markers in view');
   const bounds = shown.flatMap(bar => [bar.low,bar.high]).concat(markers.map(mark => mark.p));
+  if (byId('overlay').checked) {
+    for (const line of result.overlays) bounds.push(...line.slice(from,end).filter(v=>v!==null));
+  }
   const lo = Math.min(...bounds), hi = Math.max(...bounds);
   const pad = (hi - lo || Math.abs(hi) || 1) * .08;
   const ymin = lo - pad, ymax = hi + pad;
@@ -133,6 +140,18 @@ function renderChart() {
     svg('rect',{x:x-width/2,y:Math.min(open,close),width,height:Math.max(1,Math.abs(open-close)),fill},undefined,
       bar.time + '\nO ' + bar.open + ' · H ' + bar.high + ' · L ' + bar.low + ' · C ' + bar.close);
   });
+  if (byId('overlay').checked) result.overlays.forEach((line,k)=>{
+    const points = line.slice(from,end).map((v,i)=>v===null?'':dx(i)+','+dy(v)).join(' ');
+    svg('polyline',{points,fill:'none',stroke:k?'#da8c26':'#749cff','stroke-width':2});
+  });
+  svg('path',{id:'hair',stroke:'var(--mute)','stroke-dasharray':'4 3'});
+  chart.onpointermove = e => {
+    const pt = new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+    const i = Math.max(0,Math.min(shown.length-1,Math.floor((pt.x-14)/step)));
+    const b=shown[i], y=Math.max(28,Math.min(pt.y,328));
+    byId('hair').setAttribute('d','M'+dx(i)+' 28V328 M14 '+y+'H739');
+    byId('probe').textContent=b.time+'  O '+b.open+'  H '+b.high+'  L '+b.low+'  C '+b.close;
+  };
   for (const m of markers) {
     const x = dx(m.i), y = dy(m.p);
     const fill = {long:'#57e5ca',short:'#ff8c9c',exit:'#f4bf6b'}[m.kind];
@@ -162,6 +181,14 @@ function render() {
   } else {
     for (const t of result.trades.slice(-500).reverse()) {
       const row = document.createElement('tr');
+      row.tabIndex=0;
+      row.onclick=()=>{
+        end=Math.min(result.bars.length,t.end+5);
+        renderChart();
+        byId('detail').textContent=(t.side===1?'Long':'Short')+' · '+(t.end-t.start+1)+' bars · '+t.reason+' · Net '+money(t.pnl);
+        chart.scrollIntoView({block:'center'});
+      };
+      row.onkeydown=e=>{if(e.key==='Enter')row.click()};
       [t.side === 1 ? 'Long' : 'Short',result.bars[t.start]?.time ?? t.start,result.bars[t.end]?.time ?? t.end,number(t.entry),number(t.exit),money(t.pnl),t.reason].forEach((v,i) => {
         const cell = row.appendChild(document.createElement('td'));
         cell.textContent = v;
@@ -176,6 +203,10 @@ function render() {
     }
   }
   rows.append(fragment);
+  byId('detail').textContent='Select a trade to inspect its candles.';
+  byId('download').disabled=!result?.trades.length;
+  byId('analysis').hidden=!result;
+  if(result) analytics();
   renderChart();
 }
 byId('range').addEventListener('change', renderChart);
@@ -189,3 +220,143 @@ byId('next').addEventListener('click', () => {
   renderChart();
 });
 render();
+
+function analytics(){
+  byId('runInfo').textContent=Object.entries(result.settings).filter(([,v])=>v!==null)
+    .map(([k,v])=>k+' '+v).join(' · ');
+  byId('numbers').replaceChildren();
+  for(const [label,value] of Object.entries(result.metrics)){
+    const card=document.createElement('div'), amount=document.createElement('strong');
+    amount.textContent=value===null?'—':number(value);
+    card.append(label,amount);
+    byId('numbers').append(card);
+  }
+  byId('heat').replaceChildren();
+  const monthlyTotals = {};
+  for(const [date,value] of Object.entries(result.daily)){
+    const key=date.slice(0,7);
+    monthlyTotals[key]=(monthlyTotals[key]||0)+value;
+  }
+  for(const [month,r] of Object.entries(result.monthly)){
+    const tile=document.createElement('span');
+    tile.className=r>0?'positive':r<0?'negative':'';
+    tile.textContent=month+'  '+(r===null?'—':money(r)+'%');
+    tile.title='Monthly P&L '+money(monthlyTotals[month]);
+    if(r)tile.classList.add(Math.abs(r)>=5?'hot':Math.abs(r)>=1?'warm':'mild');
+    byId('heat').append(tile);
+  }
+  drawCurve();
+}
+
+function drawCurve(){
+  if(!result)return;
+  const canvas=byId('curve'), ctx=canvas.getContext('2d'), mode=byId('view').selectedIndex;
+  const w=Math.max(100,canvas.clientWidth), scale=window.devicePixelRatio||1;
+  canvas.width=w*scale;canvas.height=195*scale;ctx.scale(scale,scale);
+  let peak=result.capital;
+  const series=mode===3?['Loss','Flat','Win'].map((label,i)=>
+    [label,result.trades.filter(t=>Math.sign(t.pnl)===i-1).length]):
+    mode===2?Object.entries(result.daily):result.equity.map((v,i)=>{
+      peak=Math.max(v,peak);
+      return [result.bars[i].time,mode===1?(v/peak-1)*100:v];
+    });
+  const ys=series.map(pair=>pair[1]);
+  if(mode)ys.push(0);
+  const lo=Math.min(...ys),hi=Math.max(...ys);
+  const y=v=>165-137*(v-lo)/(hi-lo||1);
+  const step=(w-12)/series.length, x=i=>6+step*(i+.5);
+  const colors=getComputedStyle(document.documentElement);
+  const color=k=>colors.getPropertyValue('--'+k).trim();
+  ctx.fillStyle=color('mute');ctx.font='12px system-ui';
+  ctx.fillText(money(hi),5,16);ctx.fillText(money(lo),5,188);
+  ctx.fillRect(0,y(mode?0:lo),w,1);
+  ctx.beginPath();
+  series.forEach(([,v],i)=>{
+    if(mode<2)ctx.lineTo(x(i),y(v));
+    else{
+      ctx.fillStyle=color((mode===3?i===0:v<0)?'red':'teal');
+      ctx.fillRect(x(i)-step*.36,y(0),step*.72,y(v)-y(0));
+      if(mode===3){
+        ctx.fillStyle=color('text');ctx.textAlign='center';
+        ctx.fillText(series[i][0]+' '+v,x(i),184);
+      }
+    }
+  });
+  ctx.strokeStyle=color(mode?'red':'teal');ctx.lineWidth=2;ctx.stroke();
+  function read(i){
+    const [date,value]=series[i];
+    byId('reading').textContent=date+' · '+money(value)+(mode===1?'%':'');
+  }
+  read(series.length-1);
+  canvas.onpointermove=e=>read(Math.max(0,Math.min(series.length-1,Math.floor((e.offsetX-6)/step))));
+}
+byId('theme').onclick=e=>{
+  e.target.textContent=document.documentElement.classList.toggle('light')?'Dark mode':'Light mode';
+  drawCurve();
+};
+byId('overlay').onchange=renderChart;
+byId('view').onchange=drawCurve;
+window.addEventListener('resize',drawCurve);
+
+function download(name,type,text){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type}));
+  a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function tradeRows(){
+  return [['entry_bar','exit_bar','side','entry','exit','pnl','reason'],
+    ...result.trades.map(t=>[result.bars[t.start].time,result.bars[t.end].time,t.side,t.entry,t.exit,t.pnl,t.reason])];
+}
+function csvField(value){
+  const s=String(value);
+  return /[",\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+}
+byId('download').onclick=()=>{
+  if(result?.trades.length)download('quantora-trades.csv','text/csv;charset=utf-8',
+    tradeRows().map(row=>row.map(csvField).join(',')).join('\r\n')+'\r\n');
+};
+byId('excel').onclick=()=>{
+  const sheets={Summary:[['Metric','Value'],['Net P&L',result.net],['Max drawdown (%)',result.drawdown],
+    ['Trades',result.trades.length],...Object.entries(result.metrics)],
+    Settings:Object.entries(result.settings),Trades:tradeRows(),Daily:[['Date','P&L'],...Object.entries(result.daily)]};
+  function cell(v){
+    const type=typeof v==='number'?'Number':'String';
+    const text=String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return '<Cell><Data ss:Type="'+type+'">'+text+'</Data></Cell>';
+  }
+  const ns='urn:schemas-microsoft-com:office:spreadsheet';
+  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="'+ns+'" xmlns:ss="'+ns+'">'+
+    Object.entries(sheets).map(([name,rows])=>'<Worksheet ss:Name="'+name+'"><Table>'+
+      rows.map(row=>'<Row>'+row.map(cell).join('')+'</Row>').join('')+'</Table></Worksheet>').join('')+'</Workbook>';
+  download('quantora-workbook.xml','application/xml',xml);
+};
+byId('pdf').onclick=()=>window.print();
+const configKeys=[...fields,'strategy','confirm','adx_min','adx_period'];
+const form=byId('settings');
+byId('save').onclick=()=>{
+  if(!form.reportValidity())return;
+  const settings=Object.fromEntries(configKeys.map(k=>[k,form.elements.namedItem(k).value]));
+  download('quantora-settings.json','application/json',JSON.stringify({version:1,settings},null,2));
+};
+byId('restore').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  try{
+    if(file.size>16384)throw Error();
+    const {version,settings}=JSON.parse(await file.text());
+    if(version!==1||Object.keys(settings).length!==configKeys.length)throw Error();
+    for(const key of configKeys){
+      const input=form.elements.namedItem(key).cloneNode(true);
+      input.disabled=false;
+      input.value=settings[key];
+      if(typeof settings[key]!=='string'||input.value!==settings[key]||!input.checkValidity()||
+         (input.tagName==='SELECT'&&!input.value))throw Error();
+    }
+    if(Number(settings.fast)>=Number(settings.slow))throw Error();
+    for(const k of configKeys)form.elements.namedItem(k).value=settings[k];
+    updateStrategy(false);
+    msg('Settings loaded. Run the backtest to update results.');
+  }catch{msg('Invalid settings. Select a Quantora version 1 JSON file.',true)}
+  finally{e.target.value=''}
+};

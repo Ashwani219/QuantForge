@@ -94,7 +94,7 @@ Open **report/index.html** in a browser. Move over the chart to inspect a bar, s
 
 The included 360 synthetic one-minute bars produce 11 trades and net P&L of 1,982.40 in arbitrary currency units with these settings. This is a reproducibility check on invented data. It provides no evidence of future returns.
 
-## Trading dashboard preview
+## Trading dashboard
 
 Use the browser instead of writing a strategy script. From the repository root, run:
 
@@ -110,7 +110,7 @@ On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:876
 
 The default rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long when the fast EMA is above the slow EMA, short when below it, and flat when the two are equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and restarts after timestamp gaps. The dashboard warns about detected gaps and insufficient EMA warm-up.
 
-![Backtest Lab preview from before the rename showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
+[Desktop dashboard](https://github.com/Ashwani219/Quantora/releases/download/v0.4.0/desktop.png) · [Mobile dashboard](https://github.com/Ashwani219/Quantora/releases/download/v0.4.0/mobile.png)
 
 **Reproduce the sample:** use fast 9, slow 21, factor 1, one lot, multiplier 10, capital 100,000, fee 0.5 per lot per side, slippage 0.1, and leave stop and target blank. On the synthetic sample this produces **11 trades**, **1,982.40 net P&L** and **0.40% maximum drawdown**, matching the Python CLI below. These are invented data, not evidence of performance.
 
@@ -120,7 +120,7 @@ python -m quantforge examples/synthetic.csv --fast 9 --slow 21 --factor 1 --mult
 
 **No-code example: EMA 9/21 crossover + ADX > 22.** Select the **EMA crossover + ADX** preset, leave ADX period at 14, and use factor 1 if the CSV is already at your desired timeframe. On a closed signal candle, a fast EMA cross above/below the slow EMA enters long/short only when ADX is **strictly greater** than 22. An opposite cross closes the old side even without ADX confirmation; if confirmed it also reverses. A later ADX rise alone is not an entry. Orders fill at the next source open. A stop or target does not re-enter while the same position signal remains latched. The optional preset is available in the dashboard and as `quantforge.ema_crossover_adx`; the report CLI still defaults to EMA trend.
 
-This is the first dashboard slice, not the v0.4.0 release. Additional strategy rules, analytics and exports are tracked in [issue #4](https://github.com/Ashwani219/Quantora/issues/4).
+See the [dashboard guide](docs/dashboard.md) for filters, exit timing, analytics and downloads.
 
 ## Use your own data
 
