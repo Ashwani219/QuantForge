@@ -38,6 +38,46 @@ Use `"call"` or `"put"`, `"long"` or `"short"`, a positive strike, a nonnegative
 
 All legs must be on one underlying and share one expiration. This is a static payoff model on nonnegative underlying prices. It includes entry premiums but not fees, margin, early assignment, liquidity, or execution. It does not place orders or predict profit.
 
+## Interactive options payoff explorer
+
+From the repository root, start the local calculator with Python 3.10 or newer:
+
+```sh
+python -m quantforge.options_explorer
+```
+
+Open **http://127.0.0.1:8765**. If the port is in use, run the same command with `--port 8766` and open the address it prints. Press **Ctrl+C** in the terminal to stop. The server listens only on this computer and uses no external packages, market data or broker login.
+
+1. Pick a preset. Its sample strikes and premiums are synthetic.
+2. Enter your own strikes and premiums per unit, plus **units per lot** and **number of lots**. Click **Update payoff**.
+3. Read maximum profit, maximum loss and the break-even prices or intervals. On the chart, teal marks profit, pink marks loss, and gold marks break-even. Hover or use the keyboard slider to inspect a price. Select **Include spot price zero** to see the full downside.
+
+| Preset | Legs at one expiry |
+| --- | --- |
+| Bull call spread | Long lower-strike call; short higher-strike call |
+| Bear put spread | Short lower-strike put; long higher-strike put |
+| Long straddle | Long call and long put at the same strike |
+| Long strangle | Long lower-strike put and long higher-strike call |
+| Iron condor | Long low put, short inner put, short inner call, long high call |
+| Iron butterfly | Long lower put and higher call; short put and call at the middle strike |
+
+**Example:** Buy the 100 call at 8 and sell the 120 call at 3. With 50 units per lot and two lots, the maximum loss is **500**, maximum profit **1,500**, and break-even **105**. Changing position size scales P&L, not the break-even price. For a long straddle at strike 100 with both premiums set to 5, profit is unlimited to the upside, both break-evens are 90 and 110, and maximum loss is 10 per unit.
+
+The same presets are available in Python:
+
+```python
+from quantforge.options_presets import build_preset
+
+spread = build_preset(
+    "bull_call_spread", strikes=[100, 120], premiums=[8, 3],
+    lot_size=50, lots=2,
+)
+print(spread.payoff(105))  # 0.0
+print(spread.summary())   # min_pnl=-500, max_pnl=1500, break_evens=((105, 105),)
+```
+
+[Payoff preset tests](tests/test_options_presets.py) · [Explorer tests](tests/test_options_explorer.py). The chart shows expiry P&L, not an option price or a forecast.
+
 ## Run the demo
 
 Download and extract the repository. Open a terminal in the folder containing this README and run the following command. On Windows you can replace `python` with `py`.

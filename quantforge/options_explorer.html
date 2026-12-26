@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options payoff explorer · QuantForge</title>
+<style>
+  :root { color-scheme: dark; --bg:#0c111b; --panel:#141e2b; --line:#304058; --text:#f4f7ff; --muted:#b9c6db; --gain:#67e1bd; --loss:#ff969d; --mark:#f2c580; }
+  * {box-sizing:border-box}
+  body {margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+  main {max-width:1200px;margin:auto;padding:clamp(16px,4vw,48px)}
+  h1 {font-size:clamp(1.9rem,5vw,3.4rem);line-height:1.06;margin:.22em 0}
+  h2 {font-size:1.2rem;margin:0}
+  p {margin:.55em 0}
+  header {margin-bottom:24px}
+  .eyebrow {color:var(--gain);font-size:.78rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+  .muted, small {color:var(--muted)}
+  .layout {display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.65fr);gap:18px;align-items:start}
+  .panel {padding:clamp(14px,2.1vw,23px);border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+  label {display:grid;gap:5px;color:var(--muted);font-size:.86rem;font-weight:650;min-width:0}
+  select,input,button {font:inherit}
+  select,input[type=number] {width:100%;min-width:0;padding:8px 9px;color:var(--text);background:#0e1725;border:1px solid var(--line);border-radius:7px}
+  select {color:var(--text)}
+  :focus-visible {outline:2px solid var(--mark);outline-offset:2px}
+  fieldset {margin:12px 0;padding:0;border:0;min-width:0}
+  legend {font-weight:700;margin-bottom:6px}
+  .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  button {background:#86e7cc;color:#0c2821;padding:9px 12px;font-weight:750;border:0;border-radius:8px;margin-top:12px;cursor:pointer}
+  .stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 10px}
+  .stats div {padding:9px;border:1px solid var(--line);border-radius:9px;min-width:0}
+  dt {color:var(--muted);font-size:.79rem}
+  dd {margin:4px 0 0;font-weight:750;overflow-wrap:anywhere}
+  #maximum {color:var(--gain)} #minimum {color:var(--loss)} #breakeven {color:var(--mark)}
+  #chart {width:100%;height:auto;display:block;margin:10px 0;touch-action:pan-y}
+  .control {display:flex;align-items:center;gap:8px;margin:12px 0}
+  input[type=range] {width:100%;accent-color:var(--mark)}
+  #spot-readout {display:block;min-height:1.5em}
+  #error {color:var(--loss);min-height:1.5em}
+  footer {padding-top:16px}
+  [hidden] {display:none!important}
+  @media(max-width:740px) {.layout {grid-template-columns:1fr}}
+</style>
+<main>
+  <header>
+    <p class="eyebrow">QuantForge / Options Lab</p>
+    <h1>Options payoff explorer</h1>
+    <p class="muted">See how strikes, premiums and position size change profit and loss at expiry.</p>
+  </header>
+  <div class="layout">
+    <section class="panel" aria-labelledby="inputs">
+      <h2 id="inputs">Build your position</h2>
+      <form id="builder">
+        <fieldset><label>Strategy preset <select id="preset" required></select></label></fieldset>
+        <fieldset><legend>Strikes</legend><div class="fields" id="strikes"></div></fieldset>
+        <fieldset><legend>Premiums per unit</legend><div class="fields" id="premiums"></div></fieldset>
+        <fieldset><legend>Position size</legend><div class="fields">
+          <label>Units per lot <input id="lot-size" type="number" min="1" max="1000000" value="1" required></label>
+          <label>Number of lots <input id="lots" type="number" min="1" max="1000000" value="1" required></label>
+        </div></fieldset>
+        <button id="update" type="submit">Update payoff</button>
+        <p id="error" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="panel" aria-labelledby="view">
+      <h2 id="view">Payoff at expiry</h2>
+      <p class="muted" id="caption">Total P&amp;L for the entire position, including premiums.</p>
+      <dl class="stats">
+        <div><dt>Maximum profit</dt><dd id="maximum">—</dd></div>
+        <div><dt>Maximum loss</dt><dd id="minimum">—</dd></div>
+        <div><dt>Break-even spot</dt><dd id="breakeven">—</dd></div>
+      </dl>
+      <div id="plot-area" hidden>
+        <label class="control"><input id="from-zero" type="checkbox"> Include spot price zero</label>
+        <svg id="chart" viewBox="0 0 680 345" role="img" aria-label="Expiry profit and loss chart"></svg>
+        <p class="muted"><small>Teal = profit · Pink = loss · Gold = break-even. Bounds above apply to all nonnegative spot prices, not just the chart.</small></p>
+        <label>Inspect an expiry price with your pointer or arrow keys
+          <input id="spot" type="range" min="0" max="1000" value="500">
+        </label>
+        <output id="spot-readout" for="spot"></output>
+      </div>
+    </section>
+  </div>
+  <footer class="muted"><small>Educational simulation only. Same underlying and expiration for all legs. No market data, execution, fees, assignment or margin estimates. Example premiums are synthetic.</small></footer>
+</main>
+<script src="/explorer.js" defer></script>
+</html>
