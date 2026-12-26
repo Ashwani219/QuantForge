@@ -90,6 +90,32 @@ Open **report/index.html** in a browser. Move over the chart to inspect a bar, s
 
 The included 360 synthetic one-minute bars produce 11 trades and net P&L of 1,982.40 in arbitrary currency units with these settings. This is a reproducibility check on invented data. It provides no evidence of future returns.
 
+## Trading dashboard preview
+
+Use the browser instead of writing a strategy script. From the repository root, run:
+
+```sh
+python -m quantforge.dashboard
+```
+
+On Windows, `py -m quantforge.dashboard` also works. Open **http://127.0.0.1:8766**. If the port is occupied, add `--port 8767` and use the address printed in the terminal. Press **Ctrl+C** to stop. The dashboard runs locally with Python 3.10+ and the standard library. It doesn't upload market data to an external service or place orders.
+
+1. Load the synthetic sample or select a CSV with `time,open,high,low,close` columns. The preview accepts up to 20,000 candles within a 2 MiB request.
+2. Set the fast and slow EMA periods, timeframe factor, and position size. Commission per lot per side and slippage in price points default to zero; set them for a more realistic simulation. Stop and target are optional fixed distances in price points.
+3. Run the backtest to see candles, simulated fills, net P&L, maximum drawdown and individual trades.
+
+The included rule is **EMA trend**. It starts after the slow EMA's warm-up, targets long above the slow EMA, short below it, and flat when equal. It reads completed groups, then fills at the next source candle's open. The chart shows the source candles even if the signal uses a higher timeframe. For a five-minute signal on one-minute CSV data, select factor 5. Grouping starts at the first row and does not identify exchange sessions.
+
+![QuantForge Backtest Lab showing candlesticks, simulated fills and results from the synthetic sample.](docs/images/trading-dashboard.png)
+
+**Reproduce the sample:** use fast 9, slow 21, factor 1, one lot, multiplier 10, capital 100,000, fee 0.5 per lot per side, slippage 0.1, and leave stop and target blank. On the synthetic sample this produces **11 trades**, **1,982.40 net P&L** and **0.40% maximum drawdown**, matching the Python CLI below. These are invented data, not evidence of performance.
+
+```sh
+python -m quantforge examples/synthetic.csv --fast 9 --slow 21 --factor 1 --multiplier 10 --fee 0.5 --slip 0.1 --audit
+```
+
+This is the first dashboard slice, not the v0.4.0 release. Additional strategy rules, analytics and exports are tracked in [issue #4](https://github.com/Ashwani219/QuantForge/issues/4).
+
 ## Use your own data
 
 Provide a CSV with ISO timestamps in strictly increasing order, one consistent timezone and complete, evenly spaced candles. Timestamps label bars. The loader checks order and price ranges but does not detect missing sessions or normalize time zones.
